@@ -1,0 +1,12 @@
+
+
+Many spheres needs BVH
+
+do raytracing with compute shaders!
+
+create simple shaded cube rendering using combinations of:
+opengl VS directx VS vulkan vs webgpu vs SPIR-V
+
+look at:
+stride3d game engine
+godot
