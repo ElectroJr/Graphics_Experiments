@@ -3,7 +3,7 @@ using System.Text;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
 
-namespace Cube;
+namespace PhongDemo;
 
 public class Shader : IDisposable
 {

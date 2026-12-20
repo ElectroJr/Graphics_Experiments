@@ -20,4 +20,8 @@
         <EmbeddedResource Include="Textures\*"/>
     </ItemGroup>
 
+    <ItemGroup>
+      <ProjectReference Include="..\4_SDL3_SilkNet\4_SDL3_SilkNet.csproj" />
+    </ItemGroup>
+
 </Project>

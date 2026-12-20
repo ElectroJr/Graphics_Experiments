@@ -1,6 +1,6 @@
 ﻿using OpenTK.Graphics.OpenGL4;
 
-namespace Cube;
+namespace PhongDemo;
 
 public class Cube
 {

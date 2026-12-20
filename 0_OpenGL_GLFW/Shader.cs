@@ -2,7 +2,7 @@
 using System.Text;
 using OpenTK.Graphics.OpenGL4;
 
-namespace Cube;
+namespace TriangleDemo;
 
 public class Shader : IDisposable
 {

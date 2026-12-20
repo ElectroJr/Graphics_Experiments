@@ -5,7 +5,7 @@ using OpenTK.Windowing.Desktop;
 using OpenTK.Windowing.GraphicsLibraryFramework;
 using ErrorCode = OpenTK.Graphics.OpenGL4.ErrorCode;
 
-namespace Cube;
+namespace PhongDemo;
 
 public class Game : GameWindow
 {
@@ -36,6 +36,12 @@ public class Game : GameWindow
     public Vector3 LightColor = new(1, 1, 1);
     public Vector4 ClearColor = Vector4.Zero;
     private Texture _texture;
+
+    public static void Main()
+    {
+        var game = new Game(800, 600, "Phong Demo");
+        game.Run();
+    }
 
     public Game(int width, int height, string title) : base(
         GameWindowSettings.Default, new NativeWindowSettings {ClientSize = (width, height), Title = title})

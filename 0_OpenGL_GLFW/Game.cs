@@ -1,7 +1,7 @@
 ﻿using OpenTK.Graphics.OpenGL4;
 using OpenTK.Windowing.GraphicsLibraryFramework;
 
-namespace Cube;
+namespace TriangleDemo;
 
 public class Game
 {
@@ -10,6 +10,12 @@ public class Game
     public Shader Shader;
 
     public unsafe Window* WindowPtr;
+
+    public static void Main()
+    {
+        var game = new Game(800, 600, "Triangle Demo");
+        game.Run();
+    }
 
     public Game(int width, int height, string title)
     {

@@ -1,8 +1,8 @@
 ﻿using Silk.NET.OpenGL;
 
-namespace Cube;
+namespace SDL3SilkDemo;
 
-public class Cube
+public class NormalCube
 {
     public uint Vbo;
     public uint Vao;
@@ -56,7 +56,7 @@ public class Cube
         -0.5f,  0.5f, -0.5f,  0.0f,  1.0f,  0.0f,  0.0f,  1.0f
     ];
 
-    public Cube()
+    public NormalCube()
     {
         Vao = Game._gl.GenVertexArray();
         Game._gl.BindVertexArray(Vao);
@@ -89,7 +89,7 @@ public class Cube
     }
 }
 
-public class UnshadedCube : Cube
+public class UnshadedCube : NormalCube
 {
     public UnshadedCube()
     {

@@ -2,7 +2,7 @@
 using OpenTK.Graphics.OpenGL4;
 using StbImageSharp;
 
-namespace Cube;
+namespace LightingDemo;
 
 public class Texture
 {

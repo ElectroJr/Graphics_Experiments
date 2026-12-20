@@ -1,11 +1,11 @@
-﻿using Silk.NET.OpenGL;
+﻿using OpenTK.Graphics.OpenGL4;
 
-namespace Cube;
+namespace LightingDemo;
 
-public class Cube
+public class NormalCube
 {
-    public uint Vbo;
-    public uint Vao;
+    public int Vbo;
+    public int Vao;
 
     /// <summary>
     ///  Cube vertices with normals and texture coordinates.
@@ -56,10 +56,10 @@ public class Cube
         -0.5f,  0.5f, -0.5f,  0.0f,  1.0f,  0.0f,  0.0f,  1.0f
     ];
 
-    public Cube()
+    public NormalCube()
     {
-        Vao = Game._gl.GenVertexArray();
-        Game._gl.BindVertexArray(Vao);
+        Vao = GL.GenVertexArray();
+        GL.BindVertexArray(Vao);
 
         /*
         ElementBufferObject = GL.GenBuffer();
@@ -67,34 +67,34 @@ public class Cube
         GL.BufferData(BufferTarget.ElementArrayBuffer, indices.Length * sizeof(uint), ref indices[0], BufferUsageHint.StaticDraw);
         */
 
-        Vbo = Game._gl.GenBuffer();
-        Game._gl.BindBuffer(BufferTargetARB.ArrayBuffer, Vbo);
-        Game._gl.BufferData(BufferTargetARB.ArrayBuffer, Vertices, BufferUsageARB.StaticDraw);
+        Vbo = GL.GenBuffer();
+        GL.BindBuffer(BufferTarget.ArrayBuffer, Vbo);
+        GL.BufferData(BufferTarget.ArrayBuffer, Vertices.Length * sizeof(float), ref Vertices[0], BufferUsageHint.StaticDraw);
 
-        Game._gl.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 8 * sizeof(float), 0);
-        Game._gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 8 * sizeof(float), 3 * sizeof(float));
-        Game._gl.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, 8 * sizeof(float), 6 * sizeof(float));
-        Game._gl.EnableVertexAttribArray(0);
-        Game._gl.EnableVertexAttribArray(1);
-        Game._gl.EnableVertexAttribArray(2);
+        GL.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, 8 * sizeof(float), 0);
+        GL.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, 8 * sizeof(float), 3 * sizeof(float));
+        GL.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, 8 * sizeof(float), 6 * sizeof(float));
+        GL.EnableVertexAttribArray(0);
+        GL.EnableVertexAttribArray(1);
+        GL.EnableVertexAttribArray(2);
 
         Game.CheckErrors();
     }
 
     public void Draw()
     {
-        Game._gl.BindVertexArray(Vao);
-        Game._gl.DrawArrays(PrimitiveType.Triangles, 0, 36);
+        GL.BindVertexArray(Vao);
+        GL.DrawArrays(PrimitiveType.Triangles, 0, 36);
         Game.CheckErrors();
     }
 }
 
-public class UnshadedCube : Cube
+public class UnshadedCube : NormalCube
 {
     public UnshadedCube()
     {
         // No need for normal vectors
-        Game._gl.DisableVertexAttribArray(1);
-        Game._gl.DisableVertexAttribArray(2);
+        GL.DisableVertexAttribArray(1);
+        GL.DisableVertexAttribArray(2);
     }
 }

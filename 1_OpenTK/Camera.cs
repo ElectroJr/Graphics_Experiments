@@ -1,6 +1,6 @@
 ﻿using OpenTK.Mathematics;
 
-namespace Cube;
+namespace PhongDemo;
 
 public class Camera(Vector3 position, float aspectRatio)
 {

@@ -1,6 +1,6 @@
 ﻿using System.Numerics;
 
-namespace Cube;
+namespace SDL3SilkDemo;
 
 public class Camera(Vector3 position, float aspectRatio)
 {

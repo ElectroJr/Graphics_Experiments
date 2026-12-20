@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Numerics;
+using SDL3SilkDemo;
 using Silk.NET.GLFW;
 using Silk.NET.Input;
 using Silk.NET.Maths;
@@ -7,8 +8,10 @@ using Silk.NET.OpenGL;
 using Silk.NET.Windowing;
 using Silk.NET.Windowing.Glfw;
 using ErrorCode = Silk.NET.OpenGL.ErrorCode;
+using Shader = SDL3SilkDemo.Shader;
+using Texture = SDL3SilkDemo.Texture;
 
-namespace Cube;
+namespace SilkNetDemo;
 
 public class Game
 {
@@ -17,11 +20,11 @@ public class Game
 
     public Camera Camera;
 
-    private Shader _shader;
+    private Shader _specularMapShader;
     private Shader _lightShader;
     private Shader _textureShader;
 
-    private Cube _cube;
+    private NormalCube _cube;
     private UnshadedCube _lightCube;
     private TexturedQuad _quad;
 
@@ -47,6 +50,12 @@ public class Game
 #pragma warning disable CA2211
     public static GL _gl = default!;
 #pragma warning restore CA2211
+
+    public static void Main()
+    {
+        var game = new Game(800, 600, "Silk.Net Demo");
+        game.Run();
+    }
 
     public Game(int width, int height, string title)
     {
@@ -87,6 +96,7 @@ public class Game
         }
 
         _gl = _window.CreateOpenGL();
+        SDL3SilkDemo.Game._gl = _gl; // Yes this is cursed
         CheckErrors();
         _gl.Viewport(0, 0, Width, Height);
 
@@ -117,23 +127,23 @@ public class Game
         _cubeSpecTexture.Unit = TextureUnit.Texture1;
         _brickNormalTexture.Unit = TextureUnit.Texture1;
 
-        _cube = new Cube();
+        _cube = new NormalCube();
         _lightCube = new UnshadedCube();
         _quad = new TexturedQuad();
 
-        _shader = new Shader("shader.vert", "shader.frag");
+        _specularMapShader = new Shader("specular_map_shader.vert", "specular_map_shader.frag");
         _lightShader = new Shader("light_cube.vert", "light_cube.frag");
         _textureShader = new Shader("texture.vert", "texture.frag");
         CheckErrors();
 
-        _shader.Use();
-        _shader.Set("material.diffuse", 0);
-        _shader.Set("material.specular", 1);
-        _shader.Set("material.shininess", 32.0f);
-        _shader.Set("light.position", LightPos);
-        _shader.Set("light.ambient", new Vector3(0.2f, 0.2f, 0.2f));
-        _shader.Set("light.diffuse", new Vector3(0.5f, 0.5f, 0.5f));
-        _shader.Set("light.specular", new Vector3(1.0f, 1.0f, 1.0f));
+        _specularMapShader.Use();
+        _specularMapShader.Set("material.diffuse", 0);
+        _specularMapShader.Set("material.specular", 1);
+        _specularMapShader.Set("material.shininess", 32.0f);
+        _specularMapShader.Set("light.position", LightPos);
+        _specularMapShader.Set("light.ambient", new Vector3(.05f));
+        _specularMapShader.Set("light.diffuse", new Vector3(.35f));
+        _specularMapShader.Set("light.specular", new Vector3(2));
         CheckErrors();
 
         _textureShader.Use();
@@ -141,9 +151,9 @@ public class Game
         _textureShader.Set("normalMap", 1);
         _textureShader.Set("material.shininess", 64f);
         _textureShader.Set("light.position", LightPos);
-        _textureShader.Set("light.ambient", new Vector3(0.2f, 0.2f, 0.2f));
-        _textureShader.Set("light.diffuse", new Vector3(0.5f, 0.5f, 0.5f));
-        _textureShader.Set("light.specular", new Vector3(1.0f, 1.0f, 1.0f));
+        _textureShader.Set("light.ambient", new Vector3(.05f));
+        _textureShader.Set("light.diffuse", new Vector3(.35f));
+        _textureShader.Set("light.specular", new Vector3(1));
         CheckErrors();
 
         _lightShader.Use();
@@ -167,8 +177,8 @@ public class Game
         Camera.AspectRatio = Width / (float)Height;
         var proj = Camera.GetProjectionMatrix();
 
-        _shader.Use();
-        _shader.SetProj(ref proj);
+        _specularMapShader.Use();
+        _specularMapShader.SetProj(ref proj);
         CheckErrors();
 
         _lightShader.Use();
@@ -305,13 +315,13 @@ public class Game
 
         _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
-        _shader.Use();
+        _specularMapShader.Use();
         _cubeTexture.Use();
         _cubeSpecTexture.Use();
         var model = GetCubeModel();
-        _shader.SetModel(ref model);
-        _shader.SetView(ref view);
-        _shader.Set("viewPos", Camera.Position);
+        _specularMapShader.SetModel(ref model);
+        _specularMapShader.SetView(ref view);
+        _specularMapShader.Set("viewPos", Camera.Position);
         _cube.Draw();
 
         _textureShader.Use();

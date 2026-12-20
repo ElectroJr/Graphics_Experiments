@@ -2,7 +2,7 @@
 using Silk.NET.OpenGL;
 using StbImageSharp;
 
-namespace Cube;
+namespace SDL3SilkDemo;
 
 public class Texture
 {

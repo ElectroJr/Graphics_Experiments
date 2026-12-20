@@ -1,6 +1,6 @@
 ﻿using Silk.NET.OpenGL;
 
-namespace Cube;
+namespace SDL3SilkDemo;
 
 public class TexturedQuad
 {
