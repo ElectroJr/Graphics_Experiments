@@ -1,6 +1,6 @@
 ## About
-This was originally a collection of various C# graphics / rendering projects I created when I was learning about OpenGL & raytracing.
-I've since cleaned it up a bit and intend to add a few more projects where I play around with Vulkan and Direct3D.
+This is a collection of various C# graphics / rendering projects that were sitting on my computer that I created back when I was originally learning about OpenGL & raytracing.
+I've since cleaned them up a bit and intend to add a few more projects where I play around with Vulkan and Direct3D.
 
 <table>
   <tr>
@@ -12,8 +12,6 @@ I've since cleaned it up a bit and intend to add a few more projects where I pla
     <td><img src="6_RayTracing/5_GPU_Improved/image.png" width="300"></td>
   </tr>
 </table>
-
- 
 
 ## Overview of projects:
 0. OpenGL_GLFW: Simple triangle demo, using OpenGL and GLFW via OpenTK
@@ -43,9 +41,9 @@ images/assets come from there (CC BY 4.0).
   - DirectX
   - Vulkan
   - WebGPU
-  - SPIR-V
+  <!-- - SPIR-V-->
 - Raytracing:
   - Implement BVH for many spheres
-  - Polygons/models
-  - BVH with polygons
+  - Add models / non-sphere shapes
+  - BVH for models/polygons
 - Play around with BRUTAL, Stride3D and Godot
