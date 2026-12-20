@@ -1,5 +1,5 @@
 ## About
-This was originally a collection of various graphics / rendering projects I created when I was learning about OpenGL & raytracing.
+This was originally a collection of various C# graphics / rendering projects I created when I was learning about OpenGL & raytracing.
 I've since cleaned it up a bit and intend to add a few more projects where I play around with Vulkan and Direct3D.
 
 <table>

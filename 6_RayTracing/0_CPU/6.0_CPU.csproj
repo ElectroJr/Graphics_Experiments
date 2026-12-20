@@ -19,4 +19,8 @@
         <EmbeddedResource Include="Textures\*"/>
     </ItemGroup>
 
+    <ItemGroup>
+      <ProjectReference Include="..\..\2_Advanced_Lighting\2_Advanced_Lighting.csproj" />
+    </ItemGroup>
+
 </Project>

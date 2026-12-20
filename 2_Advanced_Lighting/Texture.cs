@@ -8,8 +8,36 @@ public class Texture
 {
     public readonly int Handle;
     private bool _disposed;
+    public readonly int Width;
+    public readonly int Height;
 
     public TextureUnit Unit = TextureUnit.Texture0;
+
+    public Texture(int width, int height)
+    {
+        Handle = GL.GenTexture();
+        StbImage.stbi_set_flip_vertically_on_load(1);
+
+        Width = width;
+        Height = height;
+        Use();
+        Game.CheckErrors();
+        GL.TexImage2D(TextureTarget.Texture2D,
+            0,
+            PixelInternalFormat.Rgba8,
+            width,
+            height,
+            0,
+            PixelFormat.Rgba,
+            PixelType.UnsignedByte,
+            IntPtr.Zero);
+
+        Game.CheckErrors();
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int) TextureWrapMode.Repeat);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int) TextureMinFilter.Nearest);
+
+        Game.CheckErrors();
+    }
 
     public Texture(string path, PixelInternalFormat fmt = PixelInternalFormat.SrgbAlpha)
     {
@@ -68,5 +96,13 @@ public class Texture
     {
         if (!_disposed)
             Console.WriteLine("Texture was not properly disposed!");
+    }
+
+    public void Copy(int[] textureData)
+    {
+        if (textureData.Length != Width * Height)
+            throw new Exception("Incorrect Length");
+
+        GL.TexSubImage2D(TextureTarget.Texture2D, 0, 0, 0, Width, Height, PixelFormat.Rgba, PixelType.UnsignedByte, textureData);
     }
 }

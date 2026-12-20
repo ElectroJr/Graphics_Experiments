@@ -19,4 +19,10 @@
         <EmbeddedResource Include="Textures\*"/>
     </ItemGroup>
 
+    <ItemGroup>
+      <ProjectReference Include="..\..\2_Advanced_Lighting\2_Advanced_Lighting.csproj" />
+      <ProjectReference Include="..\0_CPU\6.0_CPU.csproj" />
+      <ProjectReference Include="..\1_CPU_Bounce\6.1_CPU_Bounce.csproj" />
+    </ItemGroup>
+
 </Project>

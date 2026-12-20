@@ -1,7 +1,10 @@
 ﻿using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using CpuRoughness;
+using LightingDemo;
 using OpenTK;
 using OpenTK.Core;
 using OpenTK.Graphics.OpenGL4;
@@ -15,7 +18,7 @@ using ErrorCode = OpenTK.Graphics.OpenGL4.ErrorCode;
 using Vector3 = OpenTK.Mathematics.Vector3;
 using Vector4 = OpenTK.Mathematics.Vector4;
 
-namespace Cube;
+namespace CpuSpheres;
 
 public class Game
 {
@@ -27,27 +30,33 @@ public class Game
     private bool _wireframe;
     private bool _pressed;
 
-    private Camera _camera;
+    public Camera Camera;
     private Shader _shader;
-    private TexturedQuad _quad;
-    private Texture _texture;
+    private ScreenTextureQuad _quad;
+    public Texture ScreenTexture;
 
     private Vector4 _clearColor = Vector4.Zero;
     private IntPtr _windowPtr;
     private int[] _textureData;
 
-    private readonly Sphere[] _spheres =
+    protected Sphere[] Spheres =
     [
-        new(new(-0.5f, -0.5f,  0.0f), 0.2f, 255<<0),
-        new(new( 0.5f,  0,  0.5f), 0.2f, 255<<8),
-        new(new( 0.0f, -0.0f, -0.3f), 0.2f, 255<<16)
+        new(new(-0.5f, -0.5f, 0.0f), 0.2f, new Material(new(1, 0, 0), 0.15f, .25f)),
+        new(new(0.5f, 0, 0.5f), 0.2f, new Material(new(0, 1, 0), 0.05f, .25f)),
+        new(new(0.0f, -0.0f, -0.3f), 0.2f, new Material(new(0, 0, 1), 0.05f, .25f))
     ];
 
     private Stopwatch _watch = new();
     private int _frameIdx;
-    private float[] _frametime = new float[60];
+    private float[] _frameTime = new float[60];
     private Matrix4 _mat;
-    private Vector3 _floorPosition = new(0, -.6f, 0);
+    public Vector3 FloorPosition = new(0, -.6f, 0);
+
+    public static void Main()
+    {
+        var game = new Game(800, 800, "CPU Spheres");
+        game.Run();
+    }
 
     public Game(int width, int height, string title)
     {
@@ -64,7 +73,8 @@ public class Game
 
         _width = width;
         _height = height;
-        _camera = new Camera(new(0, 0, 1), _width / (float) _height);
+        Camera = new Camera(new(0, 0, 1), _width / (float) _height);
+        Camera.Fov = 90;
 
         GL.LoadBindings(new SdlBindingsContext());
         CheckErrors();
@@ -74,11 +84,11 @@ public class Game
         GL.Enable(EnableCap.DepthTest);
         GL.Enable(EnableCap.FramebufferSrgb);
 
-        _texture = new Texture(width, height);
+        ScreenTexture = new Texture(width, height);
         _textureData = new int[width * height];
-        _quad = new TexturedQuad();
+        _quad = new ScreenTextureQuad();
 
-        _shader = new Shader("texture.vert", "texture.frag");
+        _shader = new Shader("simple_texture.vert", "simple_texture.frag", Assembly.GetExecutingAssembly());
         _shader.Use();
         CheckErrors();
 
@@ -150,8 +160,8 @@ public class Game
 
     private void UpdatePerspective()
     {
-        _camera.AspectRatio = _width / (float)_height;
-        var proj = _camera.GetProjectionMatrix();
+        Camera.AspectRatio = _width / (float)_height;
+        var proj = Camera.GetProjectionMatrix();
         CheckErrors();
     }
 
@@ -171,27 +181,31 @@ public class Game
         if (IsKeyDown(SDL_SCANCODE_ESCAPE))
             quit = true;
 
-        var scale = time * _camera.Speed;
+        var scale = time * Camera.Speed;
         if (IsKeyDown(SDL_SCANCODE_LSHIFT))
             scale *= 2;
 
+        var oldPos = Camera.Position;
         if (IsKeyDown(SDL_SCANCODE_W))
-            _camera.Position += _camera.Front * scale;
+            Camera.Position += Camera.Front * scale;
 
         if (IsKeyDown(SDL_SCANCODE_S))
-            _camera.Position -= _camera.Front * scale;
+            Camera.Position -= Camera.Front * scale;
 
         if (IsKeyDown(SDL_SCANCODE_A))
-            _camera.Position -= _camera.Right * scale;
+            Camera.Position -= Camera.Right * scale;
 
         if (IsKeyDown(SDL_SCANCODE_D))
-            _camera.Position += _camera.Right * scale;
+            Camera.Position += Camera.Right * scale;
 
         if (IsKeyDown(SDL_SCANCODE_SPACE))
-            _camera.Position += _camera.Up * scale;
+            Camera.Position += Camera.Up * scale;
 
         if (IsKeyDown(SDL_SCANCODE_LCTRL))
-            _camera.Position -= _camera.Up * scale;
+            Camera.Position -= Camera.Up * scale;
+
+        if (Camera.Position != oldPos)
+            OnCameraMove();
 
         if (IsKeyDown(SDL_SCANCODE_L) && !_pressed)
         {
@@ -231,6 +245,10 @@ public class Game
         }
     }
 
+    protected virtual void OnCameraMove()
+    {
+    }
+
     private void ProcessMouse()
     {
         SDL_GetRelativeMouseState(out var x, out var y);
@@ -239,13 +257,20 @@ public class Game
         if (!flags.HasFlag(SDL_WINDOW_MOUSE_FOCUS) || !flags.HasFlag(SDL_WINDOW_INPUT_FOCUS))
             return;
 
-        _camera.Yaw += x * _camera.Sensitivity;
-        _camera.Pitch -= y * _camera.Sensitivity;
+        Camera.Yaw += x * Camera.Sensitivity;
+        Camera.Pitch -= y * Camera.Sensitivity;
+
+        if (x != 0 || y != 0)
+            OnMouseMove(x, y);
+    }
+
+    protected virtual void OnMouseMove(float x, float y)
+    {
     }
 
     private void ScrollCallback(SDL_MouseWheelEvent @event)
     {
-        _camera.Fov -= @event.y;
+        Camera.Fov -= @event.y;
         UpdatePerspective();
         CheckErrors();
     }
@@ -256,47 +281,56 @@ public class Game
 
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
         _shader.Use();
-        _texture.Use();
+        ScreenTexture.Use();
         _quad.Draw();
         CheckErrors();
     }
 
-    private void UpdateTexture()
+    protected virtual void UpdateTexture()
     {
-        _texture.Use();
+        ScreenTexture.Use();
         _watch.Restart();
-        var proj = _camera.GetProjectionMatrix();
-        var view = _camera.GetViewMatrix();
+        var proj = Camera.GetProjectionMatrix();
+        var view = Camera.GetViewMatrix();
         _mat = Matrix4.Invert(view * proj);
 
-        Parallel.For(0, _texture.Height, ProcessColumn);
+        Parallel.For(0, ScreenTexture.Height, ProcessColumn);
         var elapsed =  _watch.Elapsed.TotalSeconds;
-        _frametime[_frameIdx++ % 60] = (float)elapsed;
+        _frameTime[_frameIdx++ % 60] = (float)elapsed;
         if (_frameIdx % 60 == 0)
-            Console.WriteLine((int) (1/_frametime.Average()));
-        _texture.Copy(_textureData);
+            Console.WriteLine((int) (1/_frameTime.Average()));
+        ScreenTexture.Copy(_textureData);
     }
 
     private void ProcessColumn(int y)
     {
         var mat = _mat;
-        var offset = y * _texture.Width;
-        for (var x = 0; x < _texture.Width; x++)
+        var offset = y * ScreenTexture.Width;
+        for (var x = 0; x < ScreenTexture.Width; x++)
         {
             ref var pix = ref _textureData[offset + x];
             UpdatePixel(x, y, out pix, in mat);
         }
     }
 
-    [SuppressMessage("ReSharper", "CompareOfFloatsByEqualityOperator")]
     private void UpdatePixel(int x, int y, out int pixel, in Matrix4 mat)
     {
-        var origin = GetWorldOrigin(x, y, in mat);
-        var direction = (origin - _camera.Position).Normalized();
+        UpdatePixel(x, y, out Vector3 color, mat);
+        color *= 255;
+        color.Round();
+        color = Vector3.Clamp(color, Vector3.Zero, Vector3.One * 255);
+        pixel = ((int) color.X) | ((int) color.Y) << 8 | ((int) color.Z) << 16;
+    }
 
-        pixel = 0;
+    [SuppressMessage("ReSharper", "CompareOfFloatsByEqualityOperator")]
+    protected virtual void UpdatePixel(int x, int y, out Vector3 color, in Matrix4 mat)
+    {
+        var origin = GetWorldOrigin(x, y, in mat);
+        var direction = (origin - Camera.Position).Normalized();
+
+        color = default;
         var distance = float.MaxValue;
-        foreach (var sphere in _spheres)
+        foreach (var sphere in Spheres)
         {
             var dist = sphere.GetIntersectionDistance(origin, direction);
             if (dist == -1)
@@ -306,23 +340,23 @@ public class Game
                 continue;
 
             distance = dist;
-            pixel = sphere.Color;
+            color = sphere.Color;
             if (distance != float.MinValue)
                 continue;
 
             // TODO better handling of ray starting inside sphere.
             // for now, just make it slightly darker.
-            pixel = (int) (sphere.Color * 0.5);
+            color = sphere.Color * 0.5f;
             return;
         }
 
-        HandleFloorPlane(origin, direction, ref distance, ref pixel);
+        HandleFloorPlane(origin, direction, ref distance, ref color);
 
     }
 
-    private void HandleFloorPlane(Vector3 origin, Vector3 direction, ref float distance, ref int pixel)
+    private void HandleFloorPlane(Vector3 origin, Vector3 direction, ref float distance, ref Vector3 color)
     {
-        origin -= _floorPosition;
+        origin -= FloorPosition;
         if (origin.Y * direction.Y > 0)
             return; // Not moving towards floor plane
 
@@ -341,48 +375,18 @@ public class Game
         var x = (int) ((dest.X + 2) / 0.5f);
         var y = (int) ((dest.Z + 2) / 0.5f);
         if (((x ^ y) & 1) == 1)
-            pixel = 255 | (255 << 8) | (255 << 16);
+            color = Vector3.One;
         else
-            pixel = 128 | (128 << 8) | (128 << 16);
+            color = Vector3.One * 0.5f;
     }
 
-    private Vector3 GetWorldOrigin(int x, int y, in Matrix4 mat)
+    public Vector3 GetWorldOrigin(int x, int y, in Matrix4 mat)
     {
-        var xNdc = (float) x / _texture.Width * 2 - 1;
-        var yNdc = (float) y / _texture.Height * 2 - 1;
+        var xNdc = (float) x / ScreenTexture.Width * 2 - 1;
+        var yNdc = (float) y / ScreenTexture.Height * 2 - 1;
         var ndc = new Vector4(xNdc, yNdc, -1, 1);
         var world = ndc * mat;
         return world.Xyz / world.W;
-    }
-
-    public readonly record struct Sphere(Vector3 Position, float Radius, int Color)
-    {
-        public readonly float Radius2 = Radius * Radius;
-
-        public float GetIntersectionDistance(Vector3 origin, Vector3 direction)
-        {
-            origin -= Position;
-            var o2 = origin.LengthSquared;
-            var dot = Vector3.Dot(origin, direction);
-
-            // Is our ray starting inside of the sphere?
-            // TODO better handling of raycasts from inside sphere
-            if (o2 <= Radius2)
-                return float.MinValue;
-
-            // Is the direction moving away from the sphere?
-            if (dot > 0)
-                return -1;
-
-            var closestDistance2 = o2 - dot * dot;
-            if (closestDistance2 >= Radius2)
-                return -1;
-
-            var delta = Radius2 - closestDistance2;
-
-            var distance = - dot - MathF.Sqrt(delta);
-            return distance;
-        }
     }
 
     private void OnFramebufferResize(int width, int height)
@@ -411,4 +415,3 @@ public class Game
         }
     }
 }
-

@@ -1,6 +1,6 @@
 ﻿using OpenTK.Mathematics;
 
-namespace Cube;
+namespace CpuRoughness;
 
 public readonly record struct Material
 {
@@ -22,4 +22,5 @@ public readonly record struct Material
     public readonly float Shiny;
     public readonly Vector3 Light;
     public readonly Vector3 SpecularColor;
+    public Vector3 Color => DiffuseColor;
 }

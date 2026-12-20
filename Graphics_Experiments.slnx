@@ -5,4 +5,8 @@
   <Project Path="3_SDL3_OpenTK/3_SDL3_OpenTK.csproj" />
   <Project Path="4_SDL3_SilkNet/4_SDL3_SilkNet.csproj" />
   <Project Path="5_SilkNet/5_SilkNet.csproj" />
+  <Project Path="6_RayTracing/0_CPU/6.0_CPU.csproj" />
+  <Project Path="6_RayTracing/1_CPU_Bounce/6.1_CPU_Bounce.csproj" />
+  <Project Path="6_RayTracing/2_CPU_Roughness/6.2_CPU_Roughness.csproj" />
+  <Project Path="6_RayTracing/3_CPU_Light/6.3_CPU_Light.csproj" />
 </Solution>

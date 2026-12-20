@@ -1,8 +1,8 @@
 ﻿using OpenTK.Graphics.OpenGL4;
 
-namespace Cube;
+namespace CpuSpheres;
 
-public class TexturedQuad
+public class ScreenTextureQuad
 {
     public int Vbo;
     public int Vao;
@@ -15,7 +15,7 @@ public class TexturedQuad
         -1, -1, 0, 0.0f, 0.0f,
     ];
 
-    public TexturedQuad()
+    public ScreenTextureQuad()
     {
         Vao = GL.GenVertexArray();
         GL.BindVertexArray(Vao);

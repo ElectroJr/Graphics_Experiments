@@ -14,10 +14,10 @@ public class Shader : IDisposable
     private int _projLoc;
     private bool _disposed;
 
-    public Shader(string vertexFile, string fragmentFile)
+    public Shader(string vertexFile, string fragmentFile, Assembly? assembly = null)
     {
         // Create vertex shader
-        var vertexSource = GetEmbeddedSource(vertexFile);
+        var vertexSource = GetEmbeddedSource(vertexFile, assembly);
         var vertexShader = GL.CreateShader(ShaderType.VertexShader);
         GL.ShaderSource(vertexShader, vertexSource);
         GL.CompileShader(vertexShader);
@@ -26,7 +26,7 @@ public class Shader : IDisposable
             Console.WriteLine($"Vertex shader failed to compile: {GL.GetShaderInfoLog(vertexShader)}");
 
         // Create fragment shader
-        var fragmentSource = GetEmbeddedSource(fragmentFile);
+        var fragmentSource = GetEmbeddedSource(fragmentFile, assembly);
         var fragmentShader = GL.CreateShader(ShaderType.FragmentShader);
         GL.ShaderSource(fragmentShader, fragmentSource);
         GL.CompileShader(fragmentShader);
@@ -71,9 +71,9 @@ public class Shader : IDisposable
         GL.UniformMatrix4(_projLoc, false, ref matrix);
     }
 
-    private string GetEmbeddedSource(string file)
+    private string GetEmbeddedSource(string file, Assembly? assembly)
     {
-        var assembly = Assembly.GetExecutingAssembly();
+        assembly ??= Assembly.GetExecutingAssembly();
         var name = assembly.GetName().Name;
         using var stream = assembly.GetManifestResourceStream($"{name}.Shaders.{file}");
         if (stream == null)
@@ -166,6 +166,8 @@ public class Shader : IDisposable
     {
         Debug.Assert(GL.GetInteger(GetPName.CurrentProgram) == Handle, "Program not currently in use");
         var loc = GL.GetUniformLocation(Handle, name);
-        return loc == -1 ? throw new Exception($"unknown uniform: {name}") : loc;
+        if (loc == -1)
+            Console.WriteLine($"unknown uniform: {name}");
+        return loc;
     }
 }

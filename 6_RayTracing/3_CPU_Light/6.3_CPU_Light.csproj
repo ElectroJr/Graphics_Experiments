@@ -19,4 +19,8 @@
         <EmbeddedResource Include="Textures\*"/>
     </ItemGroup>
 
+    <ItemGroup>
+      <ProjectReference Include="..\2_CPU_Roughness\6.2_CPU_Roughness.csproj" />
+    </ItemGroup>
+
 </Project>

@@ -1,10 +1,31 @@
-﻿using OpenTK.Mathematics;
+using CpuRoughness;
+using OpenTK.Mathematics;
 
-namespace Cube;
+namespace CpuSpheres;
 
-public readonly record struct Sphere(Vector3 Position, float Radius, Material Material)
+public readonly record struct Sphere
 {
-    public readonly float Radius2 = Radius * Radius;
+    public readonly float Radius2;
+    public readonly Vector3 Position;
+    public readonly float Radius;
+    public readonly Material Material;
+    public Vector3 Color => Material.DiffuseColor;
+
+    public Sphere(Vector3 position, float radius, Vector3 color)
+    {
+        Position = position;
+        Radius = radius;;
+        Radius2 = Radius * Radius;
+        Material = new Material(color, 1, 1);
+    }
+
+    public Sphere(Vector3 position, float radius, Material material)
+    {
+        Position = position;
+        Radius = radius;
+        Material = material;
+        Radius2 = Radius * Radius;
+    }
 
     public float GetIntersectionDistance(Vector3 origin, in Vector3 direction)
     {
