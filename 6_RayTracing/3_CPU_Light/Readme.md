@@ -1,3 +1,3 @@
-Simple CPU-based ray-tracing using SDL3 & OpenGL via OpenTK
+This version adds actual lighting, with a big ol' light emmiting sphere.
 
-This version adds actual lighting. Yipeee!
+<img src="image.png" width="400">

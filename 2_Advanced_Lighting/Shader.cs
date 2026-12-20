@@ -51,9 +51,30 @@ public class Shader : IDisposable
 
         // Get uniform locations
         Use();
-        _modelLoc = GetLoc("model");
-        _viewLoc = GetLoc("view");
-        _projLoc = GetLoc("proj");
+        _modelLoc = GetLoc("model", ignoreMissing: true);
+        _viewLoc = GetLoc("view", ignoreMissing: true);
+        _projLoc = GetLoc("proj", ignoreMissing: true);
+    }
+
+    public Shader(string computeFile, Assembly?  assembly = null)
+    {
+        var computeSource = GetEmbeddedSource(computeFile, assembly);
+        var computeShader = GL.CreateShader(ShaderType.ComputeShader);
+        GL.ShaderSource(computeShader, computeSource);
+        GL.CompileShader(computeShader);
+        GL.GetShader(computeShader, ShaderParameter.CompileStatus, out var success);
+        if (success == 0)
+            Console.WriteLine($"Compute shader failed to compile: {GL.GetShaderInfoLog(computeShader)}");
+
+        Handle = GL.CreateProgram();
+        GL.AttachShader(Handle, computeShader);
+        GL.LinkProgram(Handle);
+        GL.GetProgram(Handle, GetProgramParameterName.LinkStatus, out success);
+        if (success == 0)
+            Console.WriteLine($"Program failed to compile: {GL.GetProgramInfoLog(Handle)}");
+
+        GL.DetachShader(Handle, computeShader);
+        GL.DeleteShader(computeShader);
     }
 
     public void SetModel(ref Matrix4 matrix)
@@ -158,15 +179,15 @@ public class Shader : IDisposable
 
     public void Set(string name, Matrix4 data)
     {
-        GL.UniformMatrix4(GetLoc(name), true, ref data);
+        GL.UniformMatrix4(GetLoc(name), false, ref data);
         Game.CheckErrors();
     }
 
-    public int GetLoc(string name)
+    public int GetLoc(string name, bool ignoreMissing = false)
     {
         Debug.Assert(GL.GetInteger(GetPName.CurrentProgram) == Handle, "Program not currently in use");
         var loc = GL.GetUniformLocation(Handle, name);
-        if (loc == -1)
+        if (loc == -1 && !ignoreMissing)
             Console.WriteLine($"unknown uniform: {name}");
         return loc;
     }

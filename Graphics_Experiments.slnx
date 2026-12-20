@@ -9,4 +9,8 @@
   <Project Path="6_RayTracing/1_CPU_Bounce/6.1_CPU_Bounce.csproj" />
   <Project Path="6_RayTracing/2_CPU_Roughness/6.2_CPU_Roughness.csproj" />
   <Project Path="6_RayTracing/3_CPU_Light/6.3_CPU_Light.csproj" />
+  <Project Path="6_RayTracing/4_GPU/6.4_GPU.csproj" />
+  <Project Path="6_RayTracing/5_GPU_Improved/6.5_GPU_Improved.csproj" />
+  <Project Path="6_RayTracing/6_GPU_Objects/6.6_GPU_Objects.csproj" />
+  <Project Path="6_RayTracing/7_GPU_Compute/6.7_GPU_Compute.csproj" />
 </Solution>

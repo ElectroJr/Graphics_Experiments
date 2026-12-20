@@ -30,13 +30,13 @@ public class ScreenTextureQuad
         GL.EnableVertexAttribArray(0);
         GL.EnableVertexAttribArray(1);
 
-        Game.CheckErrors();
+        GameCpu.CheckErrors();
     }
 
     public void Draw()
     {
         GL.BindVertexArray(Vao);
         GL.DrawArrays(PrimitiveType.TriangleStrip, 0, 4);
-        Game.CheckErrors();
+        GameCpu.CheckErrors();
     }
 }

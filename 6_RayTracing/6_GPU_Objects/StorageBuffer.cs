@@ -1,7 +1,7 @@
 ﻿using System.Runtime.InteropServices;
 using OpenTK.Graphics.OpenGL4;
 
-namespace Cube;
+namespace GpuRays;
 
 public class StorageBuffer<T> where T : unmanaged
 {
