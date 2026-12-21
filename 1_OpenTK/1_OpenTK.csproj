@@ -18,4 +18,9 @@
         <EmbeddedResource Include="Textures\*"/>
     </ItemGroup>
 
+    <ItemGroup>
+      <ProjectReference Include="..\Shared\GameLib\GameLib.csproj" />
+      <ProjectReference Include="..\Shared\OpenTkLib\OpenTkLib.csproj" />
+    </ItemGroup>
+
 </Project>

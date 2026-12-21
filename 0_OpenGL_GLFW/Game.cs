@@ -1,5 +1,7 @@
-﻿using OpenTK.Graphics.OpenGL4;
+﻿using System.Reflection;
+using OpenTK.Graphics.OpenGL4;
 using OpenTK.Windowing.GraphicsLibraryFramework;
+using OpenTkLib;
 
 namespace TriangleDemo;
 
@@ -7,7 +9,7 @@ public class Game
 {
     public int VertexBufferObject;
     public int VertexArrayObject;
-    public Shader Shader;
+    public OpenTkShader Shader;
 
     public unsafe Window* WindowPtr;
 
@@ -39,7 +41,7 @@ public class Game
         GL.ClearColor(0.2f, 0.3f, 0.3f, 1.0f);
         CreateVbo();
         CreateVao();
-        Shader = new Shader("shader.vert", "shader.frag");
+        Shader = new OpenTkShader("shader.vert", "shader.frag", Assembly.GetExecutingAssembly());
     }
 
     public unsafe void Run()

@@ -21,6 +21,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\..\2_Advanced_Lighting\2_Advanced_Lighting.csproj" />
+      <ProjectReference Include="..\..\Shared\SdlLib\SdlLib.csproj" />
     </ItemGroup>
 
 </Project>

@@ -1,6 +1,6 @@
-﻿using System.Numerics;
+using System.Numerics;
 
-namespace SDL3SilkDemo;
+namespace GameLib;
 
 public class Camera(Vector3 position, float aspectRatio)
 {
@@ -76,26 +76,17 @@ public class Camera(Vector3 position, float aspectRatio)
         return Matrix4x4.CreateLookTo(Position, _front, _up);
     }
 
-    // Get the projection matrix using the same method we have used up until this point
     public Matrix4x4 GetProjectionMatrix()
     {
         return Matrix4x4.CreatePerspectiveFieldOfView(_fov, AspectRatio, 0.01f, 100f);
     }
 
-    // This function is going to update the direction vertices using some of the math learned in the web tutorials.
     private void UpdateVectors()
     {
-        // First, the front matrix is calculated using some basic trigonometry.
         _front.X = MathF.Cos(_pitch) * MathF.Cos(_yaw);
         _front.Y = MathF.Sin(_pitch);
         _front.Z = MathF.Cos(_pitch) * MathF.Sin(_yaw);
-
-        // We need to make sure the vectors are all normalized, as otherwise we would get some funky results.
         _front = Vector3.Normalize(_front);
-
-        // Calculate both the right and the up vector using cross product.
-        // Note that we are calculating the right from the global up; this behaviour might
-        // not be what you need for all cameras so keep this in mind if you do not want a FPS camera.
         _right = Vector3.Normalize(Vector3.Cross(_front, Vector3.UnitY));
         _up = Vector3.Normalize(Vector3.Cross(_right, _front));
     }

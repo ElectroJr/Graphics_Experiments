@@ -1,5 +1,5 @@
 ﻿using System.Reflection;
-using LightingDemo;
+using OpenTkLib;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
 
@@ -33,9 +33,9 @@ public class GameGpuCompute : GameGpuObj
         Console.WriteLine($"Max Workgroup Invocations: {GL.GetInteger(GetPName.MaxComputeWorkGroupInvocations)}");
     }
 
-    protected override Shader LoadRaytraceShader()
+    protected override OpenTkShader LoadRaytraceShader()
     {
-        var cs = new Shader("compute.glsl", Assembly.GetExecutingAssembly());
+        var cs = new OpenTkShader("compute.glsl", Assembly.GetExecutingAssembly());
         cs.Use();
 
         // Attach texture to compute shader image
@@ -49,7 +49,7 @@ public class GameGpuCompute : GameGpuObj
 
         var proj = Camera.GetProjectionMatrix();
         var view = Camera.GetViewMatrix();
-        Mat = Matrix4.Invert(view * proj);
+        Mat = Matrix4.Invert((Matrix4)(view * proj));
 
         // Draw scene to render target
         RaytraceShader.Use();

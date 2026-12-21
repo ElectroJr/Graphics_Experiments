@@ -2,7 +2,7 @@
 
 namespace SDL3SilkDemo;
 
-public class TexturedQuad
+public class TextureNormalQuad
 {
     public uint Vbo;
     public uint Vao;
@@ -16,7 +16,7 @@ public class TexturedQuad
         -0.5f, -0.5f, 0.0f, 0.0f, 0.0f,  0, 0, 1, 1, 0, 0, // bottom left
     ];
 
-    public TexturedQuad()
+    public TextureNormalQuad()
     {
         Vao = Game._gl.GenVertexArray();
         Game._gl.BindVertexArray(Vao);

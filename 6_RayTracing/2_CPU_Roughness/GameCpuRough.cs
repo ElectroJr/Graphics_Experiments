@@ -25,7 +25,7 @@ public class GameCpuRough(int width, int height, string title) : GameCpuBounce(w
     protected override void UpdatePixel(int x, int y, out Vector3 color, in Matrix4 mat)
     {
         base.UpdatePixel(x, y, out color, mat);
-        var idx = y * ScreenTexture.Width + x;
+        var idx = y * ScreenOpenTkTexture.Width + x;
 
         ref var accumulatedColor = ref _accumulatedColors[idx];
         if (NumSamples == 0)

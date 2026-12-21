@@ -1,4 +1,7 @@
-﻿using OpenTK.Graphics.OpenGL4;
+﻿using System.Reflection;
+using GameLib;
+using OpenTkLib;
+using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
 using OpenTK.Windowing.Common;
 using OpenTK.Windowing.Desktop;
@@ -16,13 +19,13 @@ public class Game : GameWindow
 
     public Vector2 LastMousePos;
 
-    private Shader _shader = default!;
-    private Shader _lightShader = default!;
-    private Shader _textureShader = default!;
+    private OpenTkShader _shader = default!;
+    private OpenTkShader _lightShader = default!;
+    private OpenTkShader _textureShader = default!;
 
-    private Cube _cube = default!;
+    private NormalCube _cube = default!;
     private UnshadedCube _lightCube = default!;
-    private TexturedQuad _quad = default!;
+    private TextureQuad _quad = default!;
 
     private bool _firstMove = true;
 
@@ -35,7 +38,7 @@ public class Game : GameWindow
     public Vector3 LightPos = new(0.24f, 0.4f, 0.4f);
     public Vector3 LightColor = new(1, 1, 1);
     public Vector4 ClearColor = Vector4.Zero;
-    private Texture _texture;
+    private OpenTkTexture _texture;
 
     public static void Main()
     {
@@ -57,15 +60,15 @@ public class Game : GameWindow
         GL.ClearColor(ClearColor.X, ClearColor.Y, ClearColor.Z, ClearColor.W);
         GL.Enable(EnableCap.DepthTest);
 
-        _texture = new Texture("wall.jpg");
+        _texture = new OpenTkTexture("wall.jpg");
 
-        _cube = new Cube();
+        _cube = new NormalCube();
         _lightCube = new UnshadedCube();
-        _quad = new TexturedQuad();
+        _quad = new TextureQuad();
 
-        _shader = new Shader("shader.vert", "shader.frag");
-        _lightShader = new Shader("shader.vert", "light.frag");
-        _textureShader = new Shader("texture.vert", "texture.frag");
+        _shader = new OpenTkShader("shader.vert", "shader.frag", Assembly.GetExecutingAssembly());
+        _lightShader = new OpenTkShader("shader.vert", "light.frag", Assembly.GetExecutingAssembly());
+        _textureShader = new OpenTkShader("texture.vert", "texture.frag", Assembly.GetExecutingAssembly());
 
         _shader.Use();
         _shader.Set("material.ambient", new Vector3(1.0f, 0.5f, 0.31f));
@@ -234,7 +237,7 @@ public class Game : GameWindow
         var model = GetCubeModel();
         _shader.SetModel(ref model);
         _shader.SetView(ref view);
-        _shader.Set("viewPos", Camera.Position);
+        _shader.Set("viewPos", Camera.Position.X, Camera.Position.Y, Camera.Position.Z);
         _cube.Draw();
 
         _textureShader.Use();

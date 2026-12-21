@@ -1,5 +1,5 @@
-﻿using System.Diagnostics;
-using System.Numerics;
+﻿using System.Numerics;
+using GameLib;
 using SDL3SilkDemo;
 using Silk.NET.GLFW;
 using Silk.NET.Input;
@@ -10,6 +10,9 @@ using Silk.NET.Windowing.Glfw;
 using ErrorCode = Silk.NET.OpenGL.ErrorCode;
 using Shader = SDL3SilkDemo.Shader;
 using Texture = SDL3SilkDemo.Texture;
+using TextureNormalCube = SDL3SilkDemo.TextureNormalCube;
+using TextureNormalQuad = SDL3SilkDemo.TextureNormalQuad;
+using UnshadedCube = SDL3SilkDemo.UnshadedCube;
 
 namespace SilkNetDemo;
 
@@ -24,9 +27,9 @@ public class Game
     private Shader _lightShader;
     private Shader _textureShader;
 
-    private NormalCube _cube;
+    private TextureNormalCube _cube;
     private UnshadedCube _lightCube;
-    private TexturedQuad _quad;
+    private TextureNormalQuad _quad;
 
     public DateTime StartTime;
 
@@ -127,9 +130,9 @@ public class Game
         _cubeSpecTexture.Unit = TextureUnit.Texture1;
         _brickNormalTexture.Unit = TextureUnit.Texture1;
 
-        _cube = new NormalCube();
+        _cube = new TextureNormalCube();
         _lightCube = new UnshadedCube();
-        _quad = new TexturedQuad();
+        _quad = new TextureNormalQuad();
 
         _specularMapShader = new Shader("specular_map_shader.vert", "specular_map_shader.frag");
         _lightShader = new Shader("light_cube.vert", "light_cube.frag");

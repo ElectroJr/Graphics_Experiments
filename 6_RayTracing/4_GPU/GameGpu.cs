@@ -1,6 +1,6 @@
 ﻿using System.Reflection;
 using CpuLight;
-using LightingDemo;
+using OpenTkLib;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
 using Vector4 = OpenTK.Mathematics.Vector4;
@@ -9,7 +9,7 @@ namespace GpuRays;
 
 public class GameGpu : GameCpuLight
 {
-    protected Shader RaytraceShader;
+    protected OpenTkShader RaytraceShader;
     protected FrameBuffer RenderTarget;
     protected DateTime StartTime;
     protected Matrix4 Mat;
@@ -41,9 +41,9 @@ public class GameGpu : GameCpuLight
         StartTime = DateTime.Now;
     }
 
-    protected virtual Shader LoadRaytraceShader()
+    protected virtual OpenTkShader LoadRaytraceShader()
     {
-        return new Shader("raytracer.vert", $"raytracer.frag", Assembly.GetExecutingAssembly());
+        return new OpenTkShader("raytracer.vert", $"raytracer.frag", Assembly.GetExecutingAssembly());
     }
 
     protected override void Render(float elapsed)
@@ -52,7 +52,7 @@ public class GameGpu : GameCpuLight
 
         var proj = Camera.GetProjectionMatrix();
         var view = Camera.GetViewMatrix();
-        Mat = Matrix4.Invert(view * proj);
+        Mat = Matrix4.Invert((Matrix4)(view * proj));
 
         // Draw scene to render target
         GL.Enable(EnableCap.Blend);

@@ -1,4 +1,7 @@
-﻿using OpenTK.Graphics.OpenGL4;
+﻿using System.Reflection;
+using GameLib;
+using OpenTkLib;
+using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
 using OpenTK.Windowing.Common;
 using OpenTK.Windowing.Desktop;
@@ -16,13 +19,13 @@ public class Game : GameWindow
 
     public Vector2 LastMousePos;
 
-    private Shader _specularMapShader = default!;
-    private Shader _lightShader = default!;
-    private Shader _textureShader = default!;
+    private OpenTkShader _specularMapShader = default!;
+    private OpenTkShader _lightShader = default!;
+    private OpenTkShader _textureShader = default!;
 
-    private NormalCube _cube = default!;
-    private UnshadedCube _lightCube = default!;
-    private TexturedQuad _quad = default!;
+    private TextureNormalCube _cube = default!;
+    private UnshadedTexNormCube _lightCube = default!;
+    private TextureNormalQuad _quad = default!;
 
     private bool _firstMove = true;
 
@@ -35,10 +38,10 @@ public class Game : GameWindow
     public Vector3 LightPos = new(0.24f, 0.4f, 0.4f);
     public Vector3 LightColor = new(1, 1, 1);
     public Vector4 ClearColor = Vector4.Zero;
-    private Texture _brickTexture;
-    private Texture _brickNormalTexture;
-    private Texture _cubeTexture;
-    private Texture _cubeSpecTexture;
+    private OpenTkTexture _brickOpenTkTexture;
+    private OpenTkTexture _brickNormalOpenTkTexture;
+    private OpenTkTexture _cubeOpenTkTexture;
+    private OpenTkTexture _cubeSpecOpenTkTexture;
 
     public static void Main()
     {
@@ -71,21 +74,21 @@ public class Game : GameWindow
             Console.WriteLine(GL.GetString(StringNameIndexed.Extensions, i));
         }
 
-        _brickTexture = new Texture("brickwall.jpg");
-        _brickNormalTexture = new Texture("brickwall_normal.jpg", PixelInternalFormat.Rgba);
-        _cubeTexture = new Texture("container2.png");
-        _cubeSpecTexture = new Texture("container2_specular.png");
+        _brickOpenTkTexture = new OpenTkTexture("brickwall.jpg");
+        _brickNormalOpenTkTexture = new OpenTkTexture("brickwall_normal.jpg", PixelInternalFormat.Rgba);
+        _cubeOpenTkTexture = new OpenTkTexture("container2.png");
+        _cubeSpecOpenTkTexture = new OpenTkTexture("container2_specular.png");
 
-        _cubeSpecTexture.Unit = TextureUnit.Texture1;
-        _brickNormalTexture.Unit = TextureUnit.Texture1;
+        _cubeSpecOpenTkTexture.Unit = TextureUnit.Texture1;
+        _brickNormalOpenTkTexture.Unit = TextureUnit.Texture1;
 
-        _cube = new NormalCube();
-        _lightCube = new UnshadedCube();
-        _quad = new TexturedQuad();
+        _cube = new TextureNormalCube();
+        _lightCube = new UnshadedTexNormCube();
+        _quad = new TextureNormalQuad();
 
-        _specularMapShader = new Shader("specular_map_shader.vert", "specular_map_shader.frag");
-        _lightShader = new Shader("light_cube.vert", "light_cube.frag");
-        _textureShader = new Shader("texture.vert", "texture.frag");
+        _specularMapShader = new OpenTkShader("specular_map_shader.vert", "specular_map_shader.frag", typeof(Camera).Assembly);
+        _lightShader = new OpenTkShader("light_cube.vert", "light_cube.frag", typeof(Camera).Assembly);
+        _textureShader = new OpenTkShader("texture.vert", "texture.frag", typeof(Camera).Assembly);
         CheckErrors();
 
         _specularMapShader.Use();
@@ -263,8 +266,8 @@ public class Game : GameWindow
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
         _specularMapShader.Use();
-        _cubeTexture.Use();
-        _cubeSpecTexture.Use();
+        _cubeOpenTkTexture.Use();
+        _cubeSpecOpenTkTexture.Use();
         var model = GetCubeModel();
         _specularMapShader.SetModel(ref model);
         _specularMapShader.SetView(ref view);
@@ -272,8 +275,8 @@ public class Game : GameWindow
         _cube.Draw();
 
         _textureShader.Use();
-        _brickTexture.Use();
-        _brickNormalTexture.Use();
+        _brickOpenTkTexture.Use();
+        _brickNormalOpenTkTexture.Use();
         model = Matrix4.CreateScale(2) * Matrix4.CreateTranslation(0,0,-1);
         _textureShader.SetView(ref view);
         _textureShader.SetModel(ref model);

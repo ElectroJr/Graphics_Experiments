@@ -1,8 +1,9 @@
-﻿using OpenTK.Graphics.OpenGL4;
+using OpenTK.Graphics.OpenGL4;
+using OpenTkLib;
 
-namespace PhongDemo;
+namespace GameLib;
 
-public class Cube
+public class NormalCube
 {
     public int Vbo;
     public int Vao;
@@ -55,16 +56,10 @@ public class Cube
         -0.5f, 0.5f, -0.5f, 0.0f, 1.0f, 0.0f
     ];
 
-    public Cube()
+    public NormalCube()
     {
         Vao = GL.GenVertexArray();
         GL.BindVertexArray(Vao);
-
-        /*
-        ElementBufferObject = GL.GenBuffer();
-        GL.BindBuffer(BufferTarget.ElementArrayBuffer, ElementBufferObject);
-        GL.BufferData(BufferTarget.ElementArrayBuffer, indices.Length * sizeof(uint), ref indices[0], BufferUsageHint.StaticDraw);
-        */
 
         Vbo = GL.GenBuffer();
         GL.BindBuffer(BufferTarget.ArrayBuffer, Vbo);
@@ -75,22 +70,13 @@ public class Cube
         GL.EnableVertexAttribArray(0);
         GL.EnableVertexAttribArray(1);
 
-        Game.CheckErrors();
+        Helper.CheckErrors();
     }
 
     public void Draw()
     {
         GL.BindVertexArray(Vao);
         GL.DrawArrays(PrimitiveType.Triangles, 0, 36);
-        Game.CheckErrors();
-    }
-}
-
-public class UnshadedCube : Cube
-{
-    public UnshadedCube()
-    {
-        // No need for normal vectors
-        GL.DisableVertexAttribArray(1);
+        Helper.CheckErrors();
     }
 }

@@ -1,8 +1,9 @@
-﻿using OpenTK.Graphics.OpenGL4;
+using OpenTK.Graphics.OpenGL4;
+using OpenTkLib;
 
-namespace LightingDemo;
+namespace GameLib;
 
-public class TexturedQuad
+public class TextureNormalQuad
 {
     public int Vbo;
     public int Vao;
@@ -16,7 +17,7 @@ public class TexturedQuad
         -0.5f, -0.5f, 0.0f, 0.0f, 0.0f,  0, 0, 1, 1, 0, 0, // bottom left
     ];
 
-    public TexturedQuad()
+    public TextureNormalQuad()
     {
         Vao = GL.GenVertexArray();
         GL.BindVertexArray(Vao);
@@ -35,13 +36,13 @@ public class TexturedQuad
         GL.EnableVertexAttribArray(2);
         GL.EnableVertexAttribArray(3);
 
-        Game.CheckErrors();
+        Helper.CheckErrors();
     }
 
     public void Draw()
     {
         GL.BindVertexArray(Vao);
         GL.DrawArrays(PrimitiveType.TriangleStrip, 0, 4);
-        Game.CheckErrors();
+        Helper.CheckErrors();
     }
 }

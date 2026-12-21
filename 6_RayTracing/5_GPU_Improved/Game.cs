@@ -1,5 +1,5 @@
 ﻿using System.Reflection;
-using LightingDemo;
+using OpenTkLib;
 
 namespace GpuRays;
 
@@ -11,8 +11,8 @@ public class GameGpuImp(int width, int height, string title) : GameGpu(width, he
         game.Run();
     }
 
-    protected override Shader LoadRaytraceShader()
+    protected override OpenTkShader LoadRaytraceShader()
     {
-        return new Shader("raytracer_imp.vert", $"raytracer_imp.frag", Assembly.GetExecutingAssembly());
+        return new OpenTkShader("raytracer_imp.vert", $"raytracer_imp.frag", Assembly.GetExecutingAssembly());
     }
 }

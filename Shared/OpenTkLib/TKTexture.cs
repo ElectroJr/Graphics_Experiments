@@ -1,10 +1,11 @@
-﻿using System.Reflection;
+using System.Reflection;
+using GameLib;
 using OpenTK.Graphics.OpenGL4;
 using StbImageSharp;
 
-namespace LightingDemo;
+namespace OpenTkLib;
 
-public class Texture
+public class OpenTkTexture
 {
     public readonly int Handle;
     private bool _disposed;
@@ -13,7 +14,7 @@ public class Texture
 
     public TextureUnit Unit = TextureUnit.Texture0;
 
-    public Texture(int width, int height)
+    public OpenTkTexture(int width, int height)
     {
         Handle = GL.GenTexture();
         StbImage.stbi_set_flip_vertically_on_load(1);
@@ -21,7 +22,7 @@ public class Texture
         Width = width;
         Height = height;
         Use();
-        Game.CheckErrors();
+        Helper.CheckErrors();
         GL.TexImage2D(TextureTarget.Texture2D,
             0,
             PixelInternalFormat.Rgba8,
@@ -32,14 +33,14 @@ public class Texture
             PixelType.UnsignedByte,
             IntPtr.Zero);
 
-        Game.CheckErrors();
+        Helper.CheckErrors();
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int) TextureWrapMode.Repeat);
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int) TextureMinFilter.Nearest);
 
-        Game.CheckErrors();
+        Helper.CheckErrors();
     }
 
-    public Texture(string path, PixelInternalFormat fmt = PixelInternalFormat.SrgbAlpha)
+    public OpenTkTexture(string path, PixelInternalFormat fmt = PixelInternalFormat.SrgbAlpha)
     {
         Handle = GL.GenTexture();
         StbImage.stbi_set_flip_vertically_on_load(1);
@@ -60,12 +61,12 @@ public class Texture
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int) TextureWrapMode.Repeat);
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int) TextureMinFilter.Nearest);
 
-        Game.CheckErrors();
+        Helper.CheckErrors();
     }
 
     private Stream GetEmbeddedImage(string file)
     {
-        var assembly = Assembly.GetExecutingAssembly();
+        var assembly = typeof(Camera).Assembly;
         var name = assembly.GetName().Name;
         var stream = assembly.GetManifestResourceStream($"{name}.Textures.{file}");
         return stream ?? throw new Exception($"Embedded texture file {file} not found.");
@@ -92,7 +93,7 @@ public class Texture
         _disposed = true;
     }
 
-    ~Texture()
+    ~OpenTkTexture()
     {
         if (!_disposed)
             Console.WriteLine("Texture was not properly disposed!");

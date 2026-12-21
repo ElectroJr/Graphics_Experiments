@@ -17,7 +17,7 @@ public class GameCpuBounce(int width, int height, string title) : GameCpu(width,
     protected override void UpdatePixel(int x, int y, out Vector3 color, in Matrix4 mat)
     {
         var origin = GetWorldOrigin(x, y, in mat);
-        var direction = (origin - Camera.Position).Normalized();
+        var direction = (origin - (Vector3)Camera.Position).Normalized();
         color = GetRayColor(origin, direction, 0);
     }
 

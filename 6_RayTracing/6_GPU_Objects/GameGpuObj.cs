@@ -1,8 +1,8 @@
 ﻿using System.Reflection;
+using OpenTkLib;
 using Hexa.NET.ImGui;
 using Hexa.NET.ImGui.Backends.OpenGL3;
 using Hexa.NET.ImGui.Backends.SDL3;
-using LightingDemo;
 using OpenTK.Graphics.OpenGL4;
 using static SDL3.SDL;
 
@@ -37,9 +37,9 @@ public class GameGpuObj : GameGpu
         SetupImGui();
     }
 
-    protected override Shader LoadRaytraceShader()
+    protected override OpenTkShader LoadRaytraceShader()
     {
-        return new Shader("raytracer_obj.vert", $"raytracer_obj.frag", Assembly.GetExecutingAssembly());
+        return new OpenTkShader("raytracer_obj.vert", $"raytracer_obj.frag", Assembly.GetExecutingAssembly());
     }
 
     private unsafe void SetupImGui()
@@ -54,7 +54,7 @@ public class GameGpuObj : GameGpu
 
         ImGuiImplSDL3.SetCurrentContext(guiContext);
         if (!ImGuiImplSDL3.InitForOpenGL(new SDLWindowPtr((SDLWindow*) WindowPtr),
-                (void*) SdlGlContext))
+                (void*) ContextPtr))
         {
             Console.WriteLine("Failed to init ImGui Impl SDL3");
             SDL_Quit();

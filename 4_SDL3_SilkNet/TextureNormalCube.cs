@@ -2,7 +2,7 @@
 
 namespace SDL3SilkDemo;
 
-public class NormalCube
+public class TextureNormalCube
 {
     public uint Vbo;
     public uint Vao;
@@ -56,16 +56,10 @@ public class NormalCube
         -0.5f,  0.5f, -0.5f,  0.0f,  1.0f,  0.0f,  0.0f,  1.0f
     ];
 
-    public NormalCube()
+    public TextureNormalCube()
     {
         Vao = Game._gl.GenVertexArray();
         Game._gl.BindVertexArray(Vao);
-
-        /*
-        ElementBufferObject = GL.GenBuffer();
-        GL.BindBuffer(BufferTarget.ElementArrayBuffer, ElementBufferObject);
-        GL.BufferData(BufferTarget.ElementArrayBuffer, indices.Length * sizeof(uint), ref indices[0], BufferUsageHint.StaticDraw);
-        */
 
         Vbo = Game._gl.GenBuffer();
         Game._gl.BindBuffer(BufferTargetARB.ArrayBuffer, Vbo);
@@ -89,7 +83,7 @@ public class NormalCube
     }
 }
 
-public class UnshadedCube : NormalCube
+public class UnshadedCube : TextureNormalCube
 {
     public UnshadedCube()
     {

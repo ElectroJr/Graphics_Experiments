@@ -13,8 +13,11 @@
     </ItemGroup>
 
     <ItemGroup>
-        <EmbeddedResource Include="shader.frag"/>
-        <EmbeddedResource Include="shader.vert"/>
+        <EmbeddedResource Include="Shaders\*"/>
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Shared\OpenTkLib\OpenTkLib.csproj" />
     </ItemGroup>
 
 </Project>

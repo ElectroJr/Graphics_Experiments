@@ -2,6 +2,7 @@
 using System.Numerics;
 using System.Reflection;
 using System.Text;
+using GameLib;
 using Silk.NET.OpenGL;
 using Vector2 = System.Numerics.Vector2;
 using Vector3 = System.Numerics.Vector3;
@@ -78,7 +79,7 @@ public class Shader : IDisposable
 
     private string GetEmbeddedSource(string file)
     {
-        var assembly = Assembly.GetExecutingAssembly();
+        var assembly = typeof(Camera).Assembly;
         var name = assembly.GetName().Name;
         using var stream = assembly.GetManifestResourceStream($"{name}.Shaders.{file}");
         if (stream == null)

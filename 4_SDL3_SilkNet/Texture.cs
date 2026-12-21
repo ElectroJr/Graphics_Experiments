@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using GameLib;
 using Silk.NET.OpenGL;
 using StbImageSharp;
 
@@ -37,7 +38,7 @@ public class Texture
 
     private Stream GetEmbeddedImage(string file)
     {
-        var assembly = Assembly.GetExecutingAssembly();
+        var assembly = typeof(Camera).Assembly;
         var name = assembly.GetName().Name;
         var stream = assembly.GetManifestResourceStream($"{name}.Textures.{file}");
         return stream ?? throw new Exception($"Embedded texture file {file} not found.");

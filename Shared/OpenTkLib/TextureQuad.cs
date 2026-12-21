@@ -1,8 +1,8 @@
-﻿using OpenTK.Graphics.OpenGL4;
+using OpenTK.Graphics.OpenGL4;
 
-namespace PhongDemo;
+namespace OpenTkLib;
 
-public class TexturedQuad
+public class TextureQuad
 {
     public int Vbo;
     public int Vao;
@@ -16,7 +16,7 @@ public class TexturedQuad
         -0.5f, -0.5f, 0.0f, 0.0f, 0.0f, // bottom left
     ];
 
-    public TexturedQuad()
+    public TextureQuad()
     {
         Vao = GL.GenVertexArray();
         GL.BindVertexArray(Vao);
@@ -30,13 +30,13 @@ public class TexturedQuad
         GL.EnableVertexAttribArray(0);
         GL.EnableVertexAttribArray(1);
 
-        Game.CheckErrors();
+        Helper.CheckErrors();
     }
 
     public void Draw()
     {
         GL.BindVertexArray(Vao);
         GL.DrawArrays(PrimitiveType.TriangleStrip, 0, 4);
-        Game.CheckErrors();
+        Helper.CheckErrors();
     }
 }
