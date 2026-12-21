@@ -29,7 +29,6 @@ public class GameGpu : GameCpuLight
         GL.Enable(EnableCap.Blend);
         GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
 
-
         RenderTarget = new FrameBuffer(width, height);
         CheckErrors();
         // ReSharper disable once VirtualMemberCallInConstructor

@@ -34,30 +34,38 @@ public abstract class SdlGame
         }
     }
 
-    public SdlGame(int width, int height, string title)
+    public SdlGame(int width, int height, string title, bool openGl = true)
     {
         Width = (uint) width;
         Height = (uint) height;
         Camera = new Camera(new(0.1f, 0.3f, 0.9f), Width / (float) Height);
 
         // ReSharper disable once VirtualMemberCallInConstructor
-        InitSdl(width, height, title);
+        InitSdl(width, height, title, openGl);
     }
 
-    protected virtual void InitSdl(int width, int height, string title)
+    protected virtual void InitSdl(int width, int height, string title, bool openGl = true)
     {
         SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        if (openGl)
+        {
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+            WindowPtr = SDL_CreateWindow(title, width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+        }
+        else
+            WindowPtr = SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE);
 
-        WindowPtr = SDL_CreateWindow(title, width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
         if (WindowPtr == IntPtr.Zero)
             throw new Exception("Failed to init window");
 
-        ContextPtr = SDL_GL_CreateContext(WindowPtr);
-        if (ContextPtr == IntPtr.Zero)
-            throw new Exception("Failed to init context");
+        if (openGl)
+        {
+            ContextPtr = SDL_GL_CreateContext(WindowPtr);
+            if (ContextPtr == IntPtr.Zero)
+                throw new Exception("Failed to init context");
+        }
 
         SDL_SetWindowRelativeMouseMode(WindowPtr, !_lockCamera);
     }
@@ -93,11 +101,17 @@ public abstract class SdlGame
             if (timeToNextUpdate > 0)
                 AccurateSleep(timeToNextUpdate, timePeriod);
 
-            SDL_GL_SwapWindow(WindowPtr);
+            Swap();
         }
 
+        OnClose();
         SDL_DestroyWindow(WindowPtr);
         SDL_Quit();
+    }
+
+    protected virtual void Swap()
+    {
+        SDL_GL_SwapWindow(WindowPtr);
     }
 
     public static void AccurateSleep(double seconds, int expectedSchedulerPeriod)
@@ -287,8 +301,13 @@ public abstract class SdlGame
     {
     }
 
+    protected virtual void OnClose()
+    {
+    }
+
     protected virtual void UpdatePerspective()
     {
+        Camera.AspectRatio = Width / (float) Height;
     }
 }
 

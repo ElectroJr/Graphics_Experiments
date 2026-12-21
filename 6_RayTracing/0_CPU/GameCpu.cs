@@ -37,7 +37,6 @@ public class GameCpu : SdlGame
     private float[] _frameTime = new float[60];
     private Matrix4 _mat;
     protected Vector3 FloorPosition = new(0, -.6f, 0);
-    protected IntPtr SdlGlContext => ContextPtr;
 
     public static void Main()
     {
@@ -65,34 +64,37 @@ public class GameCpu : SdlGame
         QuadShader.Use();
         CheckErrors();
 
+        // ReSharper disable once VirtualMemberCallInConstructor
         UpdatePerspective();
         CheckErrors();
     }
 
-    protected override void InitSdl(int width, int height, string title)
+    protected override void InitSdl(int width, int height, string title, bool openGl = true)
     {
         SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-        SDL_GL_SetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, 1);
+        if (openGl)
+        {
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+            SDL_GL_SetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, 1);
+            WindowPtr = SDL_CreateWindow(title, width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+        }
+        else
+            WindowPtr = SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE);
 
-        WindowPtr = SDL_CreateWindow(title, width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
         if (WindowPtr == IntPtr.Zero)
             throw new Exception("Failed to init window");
 
-        ContextPtr = SDL_GL_CreateContext(WindowPtr);
-        if (ContextPtr == IntPtr.Zero)
-            throw new Exception("Failed to init context");
+        if (openGl)
+        {
+            ContextPtr = SDL_GL_CreateContext(WindowPtr);
+            if (ContextPtr == IntPtr.Zero)
+                throw new Exception("Failed to init context");
+        }
 
         SDL_SetWindowRelativeMouseMode(WindowPtr, !LockCamera);
     }
-
-    protected sealed override void UpdatePerspective()
-    {
-        Camera.AspectRatio = Width / (float)Height;
-    }
-
 
     protected override void Render(float elapsed)
     {

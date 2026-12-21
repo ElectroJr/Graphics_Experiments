@@ -20,4 +20,5 @@
   <Project Path="3_SDL3_OpenTK/3_SDL3_OpenTK.csproj" />
   <Project Path="4_SDL3_SilkNet/4_SDL3_SilkNet.csproj" />
   <Project Path="5_SilkNet/5_SilkNet.csproj" />
+  <Project Path="7_DirectX/7_DirectX.csproj" />
 </Solution>

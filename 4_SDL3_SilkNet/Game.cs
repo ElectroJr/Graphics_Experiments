@@ -91,7 +91,7 @@ public sealed class Game : SdlGame
 
     protected override void UpdatePerspective()
     {
-        Camera.AspectRatio = Width / (float)Height;
+        base.UpdatePerspective();
         var proj = Camera.GetProjectionMatrix();
 
         _specularMapShader.Use();
