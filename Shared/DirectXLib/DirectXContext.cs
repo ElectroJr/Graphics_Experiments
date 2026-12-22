@@ -1,10 +1,9 @@
-using System.Runtime.CompilerServices;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using TerraFX.Interop.DirectX;
 using TerraFX.Interop.Windows;
-using static DirectXDemo.Game;
 
-namespace DirectXDemo;
+namespace DirectXLib;
 
 public sealed class DirectXContext : IDisposable
 {
@@ -12,20 +11,15 @@ public sealed class DirectXContext : IDisposable
     public int NumBuffers;
     public uint Width;
     public uint Height;
-#if DEBUG
-    public ComPtr<ID3D12Debug> DebugInterface;
-#endif
     public ComPtr<ID3D12Device2> Device;
-    public ComPtr<ID3D12CommandQueue> CommandQueue;
+    public CommandQueue CommandQueue;
     public ComPtr<IDXGISwapChain4> SwapChain;
     public ComPtr<ID3D12Fence> Fence;
     public ComPtr<ID3D12DescriptorHeap> RtvDescriptorHeap;
-    public ComPtr<ID3D12GraphicsCommandList> CommandList;
+    public ComPtr<ID3D12GraphicsCommandList> RenderCommandList;
     public ComPtr<ID3D12Resource>[] BackBuffers;
-    public ComPtr<ID3D12CommandAllocator>[] CommandAllocators;
     public uint CurrentBackBufferIndex;
     public uint RtvDescriptorSize;
-    public ulong FenceValue;
     public ulong[] FrameFenceValues;
     public HANDLE FenceEvent;
     private bool _disposed;
@@ -38,37 +32,30 @@ public sealed class DirectXContext : IDisposable
         NumBuffers = numBuffers;
         Width = width;
         Height = height;
-
-#if DEBUG
-        DebugInterface = default;
-        var result = DirectX.D3D12GetDebugInterface(Windows.__uuidof<ID3D12Debug>(), (void**) DebugInterface.GetAddressOf());
-        ThrowIfFailed(result);
-        DebugInterface.Get()->EnableDebugLayer();
-#endif
+        EnableDebugLayer();
 
         TearingSupported = CheckTearingSupport();
         Console.WriteLine(TearingSupported ? "Tearing is supported" : "Tearing is not supported");
 
         using var adapter = GetAdapter();
         Device = CreateDevice(adapter);
-        CommandQueue = CreateCommandQueue(Device, D3D12_COMMAND_LIST_TYPE.D3D12_COMMAND_LIST_TYPE_DIRECT);
+        CommandQueue = new CommandQueue(Device, D3D12_COMMAND_LIST_TYPE.D3D12_COMMAND_LIST_TYPE_DIRECT);
         SwapChain = CreateSwapChain(Hwnd, CommandQueue, Width, Height, NumBuffers);
         CurrentBackBufferIndex = SwapChain.Get()->GetCurrentBackBufferIndex();
         RtvDescriptorHeap = CreateDescriptorHeap(Device, D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_RTV, numBuffers);
         RtvDescriptorSize = Device.Get()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
         BackBuffers = new ComPtr<ID3D12Resource>[numBuffers];
         UpdateRenderTargetViews(Device, SwapChain, RtvDescriptorHeap, BackBuffers);
-
-        CommandAllocators = new ComPtr<ID3D12CommandAllocator>[numBuffers];
-        for (var i = 0; i < numBuffers; ++i)
-        {
-            CommandAllocators[i] = CreateCommandAllocator(Device, D3D12_COMMAND_LIST_TYPE.D3D12_COMMAND_LIST_TYPE_DIRECT);
-        }
-
-        CommandList = CreateCommandList(Device, CommandAllocators[CurrentBackBufferIndex], D3D12_COMMAND_LIST_TYPE.D3D12_COMMAND_LIST_TYPE_DIRECT);
-        Fence = CreateFence(Device);
         FrameFenceValues = new ulong[numBuffers];
-        FenceEvent = CreateEventHandle();
+        FenceEvent = Windows.CreateEventW(null, false, false, null);
+    }
+
+    [Conditional("DEBUG")]
+    public unsafe void EnableDebugLayer()
+    {
+        using ComPtr<ID3D12Debug> dbg = default;
+        ThrowIfFailed(DirectX.D3D12GetDebugInterface(Windows.__uuidof<ID3D12Debug>(), (void**) dbg.GetAddressOf()));
+        dbg.Get()->EnableDebugLayer();
     }
 
     private static unsafe ComPtr<IDXGIAdapter4> GetAdapter()
@@ -117,11 +104,11 @@ public sealed class DirectXContext : IDisposable
             (void**) device.GetAddressOf()));
 
 #if DEBUG
-        using ComPtr<ID3D12InfoQueue> pInfoQueue = default;
-        ThrowIfFailed(device.As(&pInfoQueue));
-        pInfoQueue.Get()->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY.D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
-        pInfoQueue.Get()->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY.D3D12_MESSAGE_SEVERITY_ERROR, true);
-        pInfoQueue.Get()->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY.D3D12_MESSAGE_SEVERITY_WARNING, true);
+        using ComPtr<ID3D12InfoQueue> infoQueue = default;
+        ThrowIfFailed(device.As(&infoQueue));
+        infoQueue.Get()->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY.D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
+        infoQueue.Get()->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY.D3D12_MESSAGE_SEVERITY_ERROR, true);
+        infoQueue.Get()->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY.D3D12_MESSAGE_SEVERITY_WARNING, true);
         Span<D3D12_MESSAGE_SEVERITY> severities = [D3D12_MESSAGE_SEVERITY.D3D12_MESSAGE_SEVERITY_INFO];
 
         // Suppress individual messages by their ID
@@ -132,28 +119,19 @@ public sealed class DirectXContext : IDisposable
             D3D12_MESSAGE_ID.D3D12_MESSAGE_ID_UNMAP_INVALID_NULLRANGE
         ];
 
-        D3D12_INFO_QUEUE_FILTER filter = default;
-        filter.DenyList.NumSeverities = (uint) severities.Length;
-        filter.DenyList.pSeverityList = (D3D12_MESSAGE_SEVERITY*) Unsafe.AsPointer(ref MemoryMarshal.GetReference(severities));
-        filter.DenyList.NumIDs = (uint) denyIds.Length;
-        filter.DenyList.pIDList = (D3D12_MESSAGE_ID*) Unsafe.AsPointer(ref MemoryMarshal.GetReference(denyIds));
-
-        ThrowIfFailed(pInfoQueue.Get()->PushStorageFilter(&filter));
+        fixed (D3D12_MESSAGE_SEVERITY* pSeverities = severities)
+        fixed (D3D12_MESSAGE_ID* pDenyIds = denyIds)
+        {
+            D3D12_INFO_QUEUE_FILTER filter = default;
+            filter.DenyList.NumSeverities = (uint) severities.Length;
+            filter.DenyList.pSeverityList = pSeverities;
+            filter.DenyList.NumIDs = (uint) denyIds.Length;
+            filter.DenyList.pIDList = pDenyIds;
+            ThrowIfFailed(infoQueue.Get()->PushStorageFilter(&filter));
+        }
 #endif
 
         return device;
-    }
-
-    private static unsafe ComPtr<ID3D12CommandQueue> CreateCommandQueue(ComPtr<ID3D12Device2> device, D3D12_COMMAND_LIST_TYPE type)
-    {
-        ComPtr<ID3D12CommandQueue> queue = default;
-        D3D12_COMMAND_QUEUE_DESC desc = default;
-        desc.Type = type;
-        desc.Priority = (int) D3D12_COMMAND_QUEUE_PRIORITY.D3D12_COMMAND_QUEUE_PRIORITY_NORMAL;
-        desc.Flags = D3D12_COMMAND_QUEUE_FLAGS.D3D12_COMMAND_QUEUE_FLAG_NONE;
-        desc.NodeMask = 0;
-        ThrowIfFailed(device.Get()->CreateCommandQueue(&desc, Windows.__uuidof<ID3D12CommandQueue>(), (void**) queue.GetAddressOf()));
-        return queue;
     }
 
     private static unsafe bool CheckTearingSupport()
@@ -244,81 +222,103 @@ public sealed class DirectXContext : IDisposable
         }
     }
 
-    public static unsafe ComPtr<ID3D12CommandAllocator> CreateCommandAllocator(ComPtr<ID3D12Device2> device, D3D12_COMMAND_LIST_TYPE type)
-    {
-        ComPtr<ID3D12CommandAllocator> commandAllocator = default;
-        ThrowIfFailed(device.Get()->CreateCommandAllocator(type, Windows.__uuidof<ID3D12CommandAllocator>(), (void**) commandAllocator.GetAddressOf()));
-        return commandAllocator;
-    }
-
-    public static unsafe ComPtr<ID3D12GraphicsCommandList> CreateCommandList(ComPtr<ID3D12Device2> device, ComPtr<ID3D12CommandAllocator> commandAllocator, D3D12_COMMAND_LIST_TYPE type)
-    {
-        ComPtr<ID3D12GraphicsCommandList> commandList = default;
-        ThrowIfFailed(device.Get()->CreateCommandList(0, type, commandAllocator.Get(), null, Windows.__uuidof<ID3D12GraphicsCommandList>(), (void**) commandList.GetAddressOf()));
-        ThrowIfFailed(commandList.Get()->Close());
-        return commandList;
-    }
-
-    public static unsafe ComPtr<ID3D12Fence> CreateFence(ComPtr<ID3D12Device2> device)
-    {
-        ComPtr<ID3D12Fence> fence = default;
-        ThrowIfFailed(device.Get()->CreateFence(0, D3D12_FENCE_FLAGS.D3D12_FENCE_FLAG_NONE, Windows.__uuidof<ID3D12Fence>(), (void**) fence.GetAddressOf()));
-        return fence;
-    }
-
-    public static unsafe HANDLE CreateEventHandle()
-    {
-        HANDLE fenceEvent = default;
-        fenceEvent = Windows.CreateEventW(null, false, false, null);
-        return fenceEvent;
-    }
-
-    public static unsafe ulong Signal(ComPtr<ID3D12CommandQueue> commandQueue, ComPtr<ID3D12Fence> fence, ref ulong fenceValue)
-    {
-        var fenceValueForSignal = ++fenceValue;
-        ThrowIfFailed(commandQueue.Get()->Signal(fence.Get(), fenceValueForSignal));
-        return fenceValueForSignal;
-    }
-
-    public static unsafe void WaitForFenceValue(ComPtr<ID3D12Fence> fence, ulong fenceValue, HANDLE fenceEvent, uint miliseconds = uint.MaxValue)
-    {
-        if (fence.Get()->GetCompletedValue() >= fenceValue)
-            return;
-
-        ThrowIfFailed(fence.Get()->SetEventOnCompletion(fenceValue, fenceEvent));
-        Windows.WaitForSingleObject(fenceEvent, miliseconds);
-    }
-
-    public static void Flush(ComPtr<ID3D12CommandQueue> commandQueue, ComPtr<ID3D12Fence> fence, ref ulong fenceValue, HANDLE fenceEvent)
-    {
-        var fenceValueForSignal = Signal(commandQueue, fence, ref fenceValue);
-        WaitForFenceValue(fence, fenceValueForSignal, fenceEvent);
-    }
-
     public unsafe void Present()
     {
-        var backBuffer = BackBuffers[CurrentBackBufferIndex].Get();
-        var commandList = CommandList.Get();
+        if (RenderCommandList.Get() == null)
+            return;
 
-        var barrier = D3D12_RESOURCE_BARRIER.InitTransition(backBuffer, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_RENDER_TARGET,
-            D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_PRESENT);
+        var backBuffer = BackBuffers[CurrentBackBufferIndex].Get();
+        var commandList = RenderCommandList.Get();
+
+        var barrier = D3D12_RESOURCE_BARRIER.InitTransition(backBuffer, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_PRESENT);
         commandList->ResourceBarrier(1, &barrier);
 
-        ThrowIfFailed(commandList->Close());
-        var commandListCast = (ID3D12CommandList*) commandList;
-        CommandQueue.Get()->ExecuteCommandLists(1, &commandListCast);
+        var fenceValue = CommandQueue.ExecuteCommandList(RenderCommandList);
+        RenderCommandList = default;
+        Debug.Assert(RenderCommandList.Get() == null);
 
         var syncInterval = (uint) (Vsync ? 1 : 0);
         var presentFlags = TearingSupported && !Vsync ? DXGI.DXGI_PRESENT_ALLOW_TEARING : 0;
         ThrowIfFailed(SwapChain.Get()->Present(syncInterval, presentFlags));
 
         // Set up the fence for the current frame
-        FrameFenceValues[CurrentBackBufferIndex] = Signal(CommandQueue, Fence, ref FenceValue);
+        FrameFenceValues[CurrentBackBufferIndex] = fenceValue;
 
         // Move to the next back buffer, and wait for the fence in case that previous frame has not finished yet.
         CurrentBackBufferIndex = SwapChain.Get()->GetCurrentBackBufferIndex();
-        WaitForFenceValue(Fence, FrameFenceValues[CurrentBackBufferIndex], FenceEvent);
+        CommandQueue.WaitForFenceValue(FrameFenceValues[CurrentBackBufferIndex], FenceEvent);
     }
+
+    public unsafe void UpdateBufferResource<T>(
+        ComPtr<ID3D12GraphicsCommandList> commandList,
+        out ComPtr<ID3D12Resource> pDestinationResource,
+        out ComPtr<ID3D12Resource> pIntermediateResource,
+        Span<T> bufferData,
+        D3D12_RESOURCE_FLAGS flags = D3D12_RESOURCE_FLAGS.D3D12_RESOURCE_FLAG_NONE)
+        where T : unmanaged
+    {
+        var size = (ulong)(bufferData.Length * sizeof(T));
+        pDestinationResource = CreateBufferResource(size, flags);
+        pIntermediateResource = CreateUploadResource(size);
+
+        // Immediately copies managed data to intermediate unmanaged cpu memory, which will eventually be copied to the gpu when the command list is executed.
+        fixed (T* bufferDataPtr = bufferData)
+        {
+            D3D12_SUBRESOURCE_DATA subresourceData = default;
+            subresourceData.pData = bufferDataPtr;
+            subresourceData.RowPitch = bufferData.Length;
+            subresourceData.SlicePitch = subresourceData.RowPitch;
+
+#pragma warning disable CA1416
+            DirectX.UpdateSubresources((ID3D12GraphicsCommandList*) commandList.Get(), pDestinationResource.Get(), pIntermediateResource.Get(), 0, 0, 1, &subresourceData);
+#pragma warning restore CA1416
+        }
+    }
+
+    private unsafe ComPtr<ID3D12Resource> CreateUploadResource(ulong size)
+    {
+        ComPtr<ID3D12Resource> pIntermediateResource = default;
+        var heapProps = new D3D12_HEAP_PROPERTIES(D3D12_HEAP_TYPE.D3D12_HEAP_TYPE_UPLOAD);
+        var desc = D3D12_RESOURCE_DESC.Buffer(size);
+        ThrowIfFailed(Device.Get()->CreateCommittedResource(
+            &heapProps,
+            D3D12_HEAP_FLAGS.D3D12_HEAP_FLAG_NONE,
+            &desc,
+            D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_GENERIC_READ,
+            null,
+            Windows.__uuidof<ID3D12Resource>(),
+            (void**) pIntermediateResource.GetAddressOf()));
+        return pIntermediateResource;
+    }
+
+    public unsafe ComPtr<ID3D12Resource> CreateBufferResource(ulong size, D3D12_RESOURCE_FLAGS flags = D3D12_RESOURCE_FLAGS.D3D12_RESOURCE_FLAG_NONE)
+    {
+        ComPtr<ID3D12Resource> pDestinationResource = default;
+        var heapProps = new D3D12_HEAP_PROPERTIES(D3D12_HEAP_TYPE.D3D12_HEAP_TYPE_DEFAULT);
+        var desc = D3D12_RESOURCE_DESC.Buffer(size, flags);
+        ThrowIfFailed(Device.Get()->CreateCommittedResource(
+            &heapProps,
+            D3D12_HEAP_FLAGS.D3D12_HEAP_FLAG_NONE,
+            &desc,
+            D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_COMMON,
+            null,
+            Windows.__uuidof<ID3D12Resource>(),
+            (void**) pDestinationResource.GetAddressOf()));
+        return pDestinationResource;
+    }
+
+    public static bool ThrowIfFailed(HRESULT hr)
+    {
+        if (Succeeded(hr))
+            return true;
+
+        Marshal.ThrowExceptionForHR(hr);
+        throw new Exception();
+
+    }
+
+    public static bool Succeeded(HRESULT hr) => hr.SUCCEEDED && !hr.FAILED;
+    public static bool Failed(HRESULT hr) => hr.FAILED;
 
     public void Dispose()
     {
@@ -336,21 +336,17 @@ public sealed class DirectXContext : IDisposable
         if (_disposed)
             return;
 
+        CommandQueue.Flush(FenceEvent);
+        CommandQueue.Dispose(disposing);
+
         if (FenceEvent != HANDLE.NULL)
             Windows.CloseHandle(FenceEvent);
 
-        DebugInterface.Dispose();
         Device.Dispose();
-        CommandQueue.Dispose();
         SwapChain.Dispose();
-        CommandList.Dispose();
+        RenderCommandList.Dispose();
         RtvDescriptorHeap.Dispose();
         Fence.Dispose();
-
-        foreach (var com in CommandAllocators)
-        {
-            com.Dispose();
-        }
 
         foreach (var com in BackBuffers)
         {

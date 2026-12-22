@@ -23,6 +23,7 @@ public abstract class SdlGame
     public bool Pressed;
     private bool _lockCamera;
     private bool _toggle;
+    private readonly bool _openGl;
     public bool Toggle => _toggle;
     public bool LockCamera
     {
@@ -39,6 +40,7 @@ public abstract class SdlGame
         Width = (uint) width;
         Height = (uint) height;
         Camera = new Camera(new(0.1f, 0.3f, 0.9f), Width / (float) Height);
+        _openGl = openGl;
 
         // ReSharper disable once VirtualMemberCallInConstructor
         InitSdl(width, height, title, openGl);
@@ -111,7 +113,8 @@ public abstract class SdlGame
 
     protected virtual void Swap()
     {
-        SDL_GL_SwapWindow(WindowPtr);
+        if (_openGl)
+            SDL_GL_SwapWindow(WindowPtr);
     }
 
     public static void AccurateSleep(double seconds, int expectedSchedulerPeriod)

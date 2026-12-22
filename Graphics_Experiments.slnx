@@ -10,6 +10,7 @@
     <Project Path="6_RayTracing/7_GPU_Compute/6.7_GPU_Compute.csproj" />
   </Folder>
   <Folder Name="/Shared/">
+    <Project Path="Shared/DirectXLib/DirectXLib.csproj" />
     <Project Path="Shared/GameLib/GameLib.csproj" />
     <Project Path="Shared/OpenTkLib/OpenTkLib.csproj" />
     <Project Path="Shared/SdlLib/SdlLib.csproj" />
@@ -21,4 +22,5 @@
   <Project Path="4_SDL3_SilkNet/4_SDL3_SilkNet.csproj" />
   <Project Path="5_SilkNet/5_SilkNet.csproj" />
   <Project Path="7_DirectX/7_DirectX.csproj" />
+  <Project Path="8_DirectX_Lighting/8_DirectX_Lighting.csproj" />
 </Solution>
