@@ -10,7 +10,7 @@ using static SDL3.SDL.SDL_WindowFlags;
 
 namespace SdlLib;
 
-public abstract class SdlGame
+public abstract class SdlGame: IDisposable
 {
     private readonly Stopwatch _watchUpdate = new();
     public uint Width;
@@ -106,7 +106,13 @@ public abstract class SdlGame
             Swap();
         }
 
+        Close();
+    }
+
+    public void Close()
+    {
         OnClose();
+        Dispose();
         SDL_DestroyWindow(WindowPtr);
         SDL_Quit();
     }
@@ -311,6 +317,21 @@ public abstract class SdlGame
     protected virtual void UpdatePerspective()
     {
         Camera.AspectRatio = Width / (float) Height;
+    }
+
+    ~SdlGame()
+    {
+        Dispose(false);
+    }
+
+    public void Dispose()
+    {
+        Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    protected virtual void Dispose(bool disposing)
+    {
     }
 }
 

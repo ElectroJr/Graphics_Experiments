@@ -14,7 +14,6 @@ public sealed class DirectXContext : IDisposable
     public ComPtr<ID3D12Device2> Device;
     public CommandQueue CommandQueue;
     public ComPtr<IDXGISwapChain4> SwapChain;
-    public ComPtr<ID3D12Fence> Fence;
     public ComPtr<ID3D12DescriptorHeap> RtvDescriptorHeap;
     public ComPtr<ID3D12DescriptorHeap> DsVDescriptorHeap;
     public ComPtr<ID3D12GraphicsCommandList> RenderCommandList;
@@ -48,6 +47,8 @@ public sealed class DirectXContext : IDisposable
         BackBuffers = new ComPtr<ID3D12Resource>[numBuffers];
         UpdateRenderTargetViews(Device, SwapChain, RtvDescriptorHeap, BackBuffers);
         FrameFenceValues = new ulong[numBuffers];
+
+        adapter.Dispose();
     }
 
     [Conditional("DEBUG")]
@@ -58,6 +59,15 @@ public sealed class DirectXContext : IDisposable
         dbg.Get()->EnableDebugLayer();
     }
 
+    [Conditional("DEBUG")]
+    public unsafe void ReportLive()
+    {
+        using ComPtr<IDXGIDebug1> dbg = default;
+        ThrowIfFailed(DirectX.DXGIGetDebugInterface1(0, Windows.__uuidof<IDXGIDebug1>(), (void**) dbg.GetAddressOf()));
+        dbg.Get()->ReportLiveObjects(DXGI.DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_FLAGS.DXGI_DEBUG_RLO_ALL);
+    }
+
+
     private static unsafe ComPtr<IDXGIAdapter4> GetAdapter()
     {
         using ComPtr<IDXGIFactory4> dxgiFactory = default;
@@ -66,7 +76,7 @@ public sealed class DirectXContext : IDisposable
         createFactoryFlags = DXGI.DXGI_CREATE_FACTORY_DEBUG;
 #endif
         ThrowIfFailed(DirectX.CreateDXGIFactory2(createFactoryFlags, Windows.__uuidof<IDXGIFactory4>(), (void**) dxgiFactory.GetAddressOf()));
-        using ComPtr<IDXGIAdapter1> dxgiAdapter1 = default;
+        ComPtr<IDXGIAdapter1> dxgiAdapter1 = default;
         ComPtr<IDXGIAdapter4> dxgiAdapter4 = default;
 
         // Find the graphics device with the largest dedicated vram
@@ -78,20 +88,30 @@ public sealed class DirectXContext : IDisposable
 
             // Skip software renderer
             if ((desc.Flags & (uint) DXGI_ADAPTER_FLAG.DXGI_ADAPTER_FLAG_SOFTWARE) != 0)
+            {
+                dxgiAdapter1.Dispose();
                 continue;
+            }
 
             var gpuName = new string(desc.Description);
             Console.WriteLine($"Found GPU: {gpuName}");
 
             // Check to see if the adapter can create a D3D12 device without actually creating it.
             if (!Succeeded(DirectX.D3D12CreateDevice((IUnknown*) dxgiAdapter1.Get(), D3D_FEATURE_LEVEL.D3D_FEATURE_LEVEL_11_0, Windows.__uuidof<ID3D12Device>(), null)))
+            {
+                dxgiAdapter1.Dispose();
                 continue;
+            }
 
             if (desc.DedicatedVideoMemory <= maxVram)
+            {
+                dxgiAdapter1.Dispose();
                 continue;
+            }
 
             maxVram = desc.DedicatedVideoMemory;
             ThrowIfFailed(dxgiAdapter1.As(&dxgiAdapter4));
+            dxgiAdapter1.Dispose();
         }
 
         return dxgiAdapter4;
@@ -271,7 +291,7 @@ public sealed class DirectXContext : IDisposable
             subresourceData.SlicePitch = subresourceData.RowPitch;
 
 #pragma warning disable CA1416
-            DirectX.UpdateSubresources((ID3D12GraphicsCommandList*) commandList.Get(), pDestinationResource.Get(), pIntermediateResource.Get(), 0, 0, 1, &subresourceData);
+            DirectX.UpdateSubresources(commandList.Get(), pDestinationResource.Get(), pIntermediateResource.Get(), 0, 0, 1, &subresourceData);
 #pragma warning restore CA1416
         }
     }
@@ -332,24 +352,46 @@ public sealed class DirectXContext : IDisposable
         Dispose(false);
     }
 
-    public void Dispose(bool disposing)
+    public unsafe void Dispose(bool disposing)
     {
         if (_disposed)
             return;
 
-        CommandQueue.Dispose(disposing);
+        if (!disposing)
+        {
+            Console.WriteLine("Improperly disposed!");
+            throw new Exception("Improperly disposed!");
+        }
 
-        Device.Dispose();
+        CommandQueue.Flush();
+
         SwapChain.Dispose();
+        SwapChain = default;
+
+        Debug.Assert(RenderCommandList.Get() == null);
         RenderCommandList.Dispose();
+        RenderCommandList = default;
+
         RtvDescriptorHeap.Dispose();
+        RtvDescriptorHeap = default;
+
         DsVDescriptorHeap.Dispose();
-        Fence.Dispose();
+        DsVDescriptorHeap = default;
 
         foreach (var com in BackBuffers)
         {
             com.Dispose();
         }
+
+        BackBuffers = default!;
+
+        CommandQueue.Dispose(disposing);
+        CommandQueue = default!;
+
+        Device.Dispose();
+        Device = default;
+
+        ReportLive();
 
         _disposed = true;
     }

@@ -146,17 +146,26 @@ public class CommandQueue : IDisposable
             return;
 
         if (!disposing)
-            throw new Exception("Command queue not properly disposed!");
+        {
+            Console.WriteLine("Improperly disposed!");
+            throw new Exception("Improperly disposed!");
+        }
 
         Flush();
 
         if (_inUse.Count != 0)
+        {
+
+            Console.WriteLine("Attempted to dispose without first flushing the queue!");
             throw new Exception("Attempted to dispose without first flushing the queue!");
+        }
 
         foreach (var p in _listQueue)
         {
             p.Dispose();
         }
+
+        _listQueue.Clear();
 
         foreach (var p in _allocQueue)
         {
@@ -165,13 +174,18 @@ public class CommandQueue : IDisposable
             // ReSharper disable once PossiblyImpureMethodCallOnReadonlyVariable
             p.Alloc.Dispose();
         }
+        _allocQueue.Clear();
 
         Queue.Dispose();
+        Queue = default!;
+
         _fence.Dispose();
+        _fence = default!;
 
         if (_fenceEvent != HANDLE.NULL)
             Windows.CloseHandle(_fenceEvent);
         _fenceEvent = default;
+
         _disposed = true;
     }
 }

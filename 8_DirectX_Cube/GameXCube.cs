@@ -41,22 +41,19 @@ public class GameXCube : GameX, IDisposable
         var proj = Camera.GetProjectionMatrix();
     }
 
-    ~GameXCube()
-    {
-        Dispose();
-    }
-
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
         Context.CommandQueue.Flush();
+        _cube.Dispose();
+        _pxlShader.Dispose();
+        _vtxShader.Dispose();
+
         _depthBuffer.Dispose();
         _depthStencilViewHeap.Dispose();
         _rootSignature.Dispose();
         _pipelineState.Dispose();
-        _cube.Dispose();
-        _pxlShader.Dispose();
-        _vtxShader.Dispose();
-        Context.Dispose();
+
+        base.Dispose(disposing);
     }
 
 }

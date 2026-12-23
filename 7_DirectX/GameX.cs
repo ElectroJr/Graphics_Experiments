@@ -9,7 +9,7 @@ using TerraFX.Interop.DirectX;
 
 namespace DirectXDemo;
 
-public class GameX : SdlGame
+public class GameX : SdlGame, IDisposable
 {
     public const int NumBuffers = 2;
     protected readonly HWND Hwnd;
@@ -18,6 +18,7 @@ public class GameX : SdlGame
     private ulong _frameCounter;
     private float _elapsed;
     private readonly DateTime _start;
+    private bool _disposed;
 
     public static void Main()
     {
@@ -96,10 +97,18 @@ public class GameX : SdlGame
         throw new NotImplementedException();
     }
 
-    protected override void OnClose()
+    protected override void Dispose(bool disposing)
     {
-        Context.Dispose();
-        Context = default!;
-        Console.WriteLine("Closing...");
+        if (_disposed)
+            return;
+
+        if (!disposing)
+        {
+            Console.WriteLine("Improperly disposed!");
+            throw new Exception("Improperly disposed!");
+        }
+
+        Context.Dispose(disposing);
+        _disposed = true;
     }
 }

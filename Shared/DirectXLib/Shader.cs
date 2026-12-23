@@ -76,5 +76,6 @@ public class Shader : IDisposable
     public void Dispose()
     {
         ShaderBlob.Dispose();
+        ShaderBlob = default;
     }
 }
