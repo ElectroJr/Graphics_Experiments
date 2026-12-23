@@ -56,7 +56,7 @@ public class GameX : SdlGame
         {
             var backBuffer = Context.BackBuffers[Context.CurrentBackBufferIndex].Get();
             Debug.Assert(Context.RenderCommandList.Get() == null);
-            Context.RenderCommandList = Context.CommandQueue.GetCommandList(Context.Device);
+            Context.RenderCommandList = Context.CommandQueue.GetCommandList();
 
             // Barrier, buffer must be moved back to render state.
             var barrier = D3D12_RESOURCE_BARRIER.InitTransition(backBuffer, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_RENDER_TARGET);

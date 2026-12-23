@@ -22,8 +22,7 @@ public sealed class ColorCube : IDisposable
         _cubeVboView.SizeInBytes = (uint) (Vertices.Length * sizeof(VertexPosColor));
         _cubeVboView.StrideInBytes = (uint) sizeof(VertexPosColor);
 
-
-        ctx.UpdateBufferResource(cmdList, out _intermediateEbo, out _cubeEbo, Indicies);
+        ctx.UpdateBufferResource(cmdList, out _intermediateEbo, out _cubeEbo, Indices);
         _cubeEboView.BufferLocation = _cubeEbo.Get()->GetGPUVirtualAddress();
         _cubeEboView.Format = DXGI_FORMAT.DXGI_FORMAT_R16_UINT;
         _cubeEboView.SizeInBytes = (uint) (Vertices.Length * sizeof(ushort));
@@ -41,7 +40,7 @@ public sealed class ColorCube : IDisposable
         new(new(1.0f, -1.0f, 1.0f), new(1.0f, 0.0f, 1.0f)),
     ];
 
-    public static readonly ushort[] Indicies =
+    public static readonly ushort[] Indices =
     [
         0, 1, 2, 0, 2, 3,
         4, 6, 5, 4, 7, 6,

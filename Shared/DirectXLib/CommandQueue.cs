@@ -15,17 +15,21 @@ public class CommandQueue : IDisposable
     private Dictionary<IntPtr, ComPtr<ID3D12CommandAllocator>> _inUse = new();
     private ulong _fenceValue;
     private bool _disposed;
+    private readonly unsafe ID3D12Device2* _device;
+    private HANDLE _fenceEvent;
 
-    public CommandQueue(ComPtr<ID3D12Device2> device, D3D12_COMMAND_LIST_TYPE type)
+    public unsafe CommandQueue(ComPtr<ID3D12Device2> device, D3D12_COMMAND_LIST_TYPE type)
     {
         Type = type;
-        Queue = CreateCommandQueue(device);
-        _fence = CreateFence(device);
+        _device = device.Get();
+        Queue = CreateCommandQueue();
+        _fence = CreateFence();
+        _fenceEvent = Windows.CreateEventW(null, false, false, null);
     }
 
     public unsafe ID3D12CommandQueue* Get() => Queue.Get();
 
-    private unsafe ComPtr<ID3D12CommandQueue> CreateCommandQueue(ComPtr<ID3D12Device2> device)
+    private unsafe ComPtr<ID3D12CommandQueue> CreateCommandQueue()
     {
         ComPtr<ID3D12CommandQueue> queue = default;
         D3D12_COMMAND_QUEUE_DESC desc = default;
@@ -33,30 +37,30 @@ public class CommandQueue : IDisposable
         desc.Priority = (int) D3D12_COMMAND_QUEUE_PRIORITY.D3D12_COMMAND_QUEUE_PRIORITY_NORMAL;
         desc.Flags = D3D12_COMMAND_QUEUE_FLAGS.D3D12_COMMAND_QUEUE_FLAG_NONE;
         desc.NodeMask = 0;
-        ThrowIfFailed(device.Get()->CreateCommandQueue(&desc, Windows.__uuidof<ID3D12CommandQueue>(), (void**) queue.GetAddressOf()));
+        ThrowIfFailed(_device->CreateCommandQueue(&desc, Windows.__uuidof<ID3D12CommandQueue>(), (void**) queue.GetAddressOf()));
         return queue;
     }
 
-    private unsafe ComPtr<ID3D12GraphicsCommandList> CreateCommandList(ComPtr<ID3D12Device2> device, ComPtr<ID3D12CommandAllocator> commandAllocator)
+    private unsafe ComPtr<ID3D12GraphicsCommandList> CreateCommandList(ComPtr<ID3D12CommandAllocator> commandAllocator)
     {
         ComPtr<ID3D12GraphicsCommandList> commandList = default;
-        ThrowIfFailed(device.Get()->CreateCommandList(0, Type, commandAllocator.Get(), null, Windows.__uuidof<ID3D12GraphicsCommandList>(), (void**) commandList.GetAddressOf()));
+        ThrowIfFailed(_device->CreateCommandList(0, Type, commandAllocator.Get(), null, Windows.__uuidof<ID3D12GraphicsCommandList>(), (void**) commandList.GetAddressOf()));
         return commandList;
     }
 
-    private unsafe ComPtr<ID3D12CommandAllocator> CreateCommandAllocator(ComPtr<ID3D12Device2> device)
+    private unsafe ComPtr<ID3D12CommandAllocator> CreateCommandAllocator()
     {
         ComPtr<ID3D12CommandAllocator> commandAllocator = default;
-        ThrowIfFailed(device.Get()->CreateCommandAllocator(Type, Windows.__uuidof<ID3D12CommandAllocator>(), (void**) commandAllocator.GetAddressOf()));
+        ThrowIfFailed(_device->CreateCommandAllocator(Type, Windows.__uuidof<ID3D12CommandAllocator>(), (void**) commandAllocator.GetAddressOf()));
         return commandAllocator;
     }
 
-    public unsafe ComPtr<ID3D12GraphicsCommandList> GetCommandList(ComPtr<ID3D12Device2> device)
+    public unsafe ComPtr<ID3D12GraphicsCommandList> GetCommandList()
     {
-        var alloc = GetCommandAllocator(device);
+        var alloc = GetCommandAllocator();
         if (!_listQueue.TryDequeue(out var next))
         {
-            var list = CreateCommandList(device, alloc);
+            var list = CreateCommandList(alloc);
             _inUse.Add((IntPtr) list.Get(), alloc);
             return list;
         }
@@ -66,10 +70,10 @@ public class CommandQueue : IDisposable
         return next;
     }
 
-    private unsafe ComPtr<ID3D12CommandAllocator> GetCommandAllocator(ComPtr<ID3D12Device2> device)
+    private unsafe ComPtr<ID3D12CommandAllocator> GetCommandAllocator()
     {
         if (!_allocQueue.TryPeek(out var next) || !IsFenceComplete(next.FenceValue))
-            return CreateCommandAllocator(device);
+            return CreateCommandAllocator();
 
         _allocQueue.Dequeue();
         ThrowIfFailed(next.Alloc.Get()->Reset());
@@ -83,31 +87,31 @@ public class CommandQueue : IDisposable
         return fenceValueForSignal;
     }
 
-    public unsafe void WaitForFenceValue(ulong value, HANDLE fenceEvent, uint miliseconds = uint.MaxValue)
+    public unsafe void WaitForFenceValue(ulong value, uint miliseconds = uint.MaxValue)
     {
         if (IsFenceComplete(value))
             return;
 
-        ThrowIfFailed(_fence.Get()->SetEventOnCompletion(value, fenceEvent));
-        Windows.WaitForSingleObject(fenceEvent, miliseconds);
+        ThrowIfFailed(_fence.Get()->SetEventOnCompletion(value, _fenceEvent));
+        Windows.WaitForSingleObject(_fenceEvent, miliseconds);
     }
 
     public unsafe bool IsFenceComplete(ulong value) => _fence.Get()->GetCompletedValue() >= value;
 
-    public void Flush(HANDLE fenceEvent)
+    public void Flush()
     {
         var fenceValueForSignal = Signal();
-        WaitForFenceValue(fenceValueForSignal, fenceEvent);
+        WaitForFenceValue(fenceValueForSignal);
     }
 
-    private static unsafe ComPtr<ID3D12Fence> CreateFence(ComPtr<ID3D12Device2> device)
+    private unsafe ComPtr<ID3D12Fence> CreateFence()
     {
         ComPtr<ID3D12Fence> fence = default;
-        ThrowIfFailed(device.Get()->CreateFence(0, D3D12_FENCE_FLAGS.D3D12_FENCE_FLAG_NONE, Windows.__uuidof<ID3D12Fence>(), (void**) fence.GetAddressOf()));
+        ThrowIfFailed(_device->CreateFence(0, D3D12_FENCE_FLAGS.D3D12_FENCE_FLAG_NONE, Windows.__uuidof<ID3D12Fence>(), (void**) fence.GetAddressOf()));
         return fence;
     }
 
-    public unsafe ulong ExecuteCommandList(ComPtr<ID3D12GraphicsCommandList> list)
+    public unsafe ulong ExecuteCommandList(ref ComPtr<ID3D12GraphicsCommandList> list)
     {
         if (!_inUse.Remove((IntPtr) list.Get(), out var alloc))
             throw new Exception("List not in use?");
@@ -118,6 +122,7 @@ public class CommandQueue : IDisposable
         var fenceValue = Signal();
         _allocQueue.Enqueue((alloc, fenceValue));
         _listQueue.Enqueue(list);
+        list = default;
         return fenceValue;
     }
 
@@ -143,6 +148,8 @@ public class CommandQueue : IDisposable
         if (!disposing)
             throw new Exception("Command queue not properly disposed!");
 
+        Flush();
+
         if (_inUse.Count != 0)
             throw new Exception("Attempted to dispose without first flushing the queue!");
 
@@ -162,6 +169,9 @@ public class CommandQueue : IDisposable
         Queue.Dispose();
         _fence.Dispose();
 
+        if (_fenceEvent != HANDLE.NULL)
+            Windows.CloseHandle(_fenceEvent);
+        _fenceEvent = default;
         _disposed = true;
     }
 }

@@ -16,12 +16,12 @@ public sealed class DirectXContext : IDisposable
     public ComPtr<IDXGISwapChain4> SwapChain;
     public ComPtr<ID3D12Fence> Fence;
     public ComPtr<ID3D12DescriptorHeap> RtvDescriptorHeap;
+    public ComPtr<ID3D12DescriptorHeap> DsVDescriptorHeap;
     public ComPtr<ID3D12GraphicsCommandList> RenderCommandList;
     public ComPtr<ID3D12Resource>[] BackBuffers;
     public uint CurrentBackBufferIndex;
     public uint RtvDescriptorSize;
     public ulong[] FrameFenceValues;
-    public HANDLE FenceEvent;
     private bool _disposed;
     public readonly bool TearingSupported;
     public bool Vsync = true;
@@ -43,11 +43,11 @@ public sealed class DirectXContext : IDisposable
         SwapChain = CreateSwapChain(Hwnd, CommandQueue, Width, Height, NumBuffers);
         CurrentBackBufferIndex = SwapChain.Get()->GetCurrentBackBufferIndex();
         RtvDescriptorHeap = CreateDescriptorHeap(Device, D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_RTV, numBuffers);
+        DsVDescriptorHeap = CreateDescriptorHeap(Device, D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1);
         RtvDescriptorSize = Device.Get()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
         BackBuffers = new ComPtr<ID3D12Resource>[numBuffers];
         UpdateRenderTargetViews(Device, SwapChain, RtvDescriptorHeap, BackBuffers);
         FrameFenceValues = new ulong[numBuffers];
-        FenceEvent = Windows.CreateEventW(null, false, false, null);
     }
 
     [Conditional("DEBUG")]
@@ -194,12 +194,14 @@ public sealed class DirectXContext : IDisposable
         return dxgiSwapChain4;
     }
 
-    public static unsafe ComPtr<ID3D12DescriptorHeap> CreateDescriptorHeap(ComPtr<ID3D12Device2> device, D3D12_DESCRIPTOR_HEAP_TYPE type, int numDescriptors)
+    public static unsafe ComPtr<ID3D12DescriptorHeap> CreateDescriptorHeap(ComPtr<ID3D12Device2> device, D3D12_DESCRIPTOR_HEAP_TYPE type, int numDescriptors,
+        D3D12_DESCRIPTOR_HEAP_FLAGS flags = D3D12_DESCRIPTOR_HEAP_FLAGS.D3D12_DESCRIPTOR_HEAP_FLAG_NONE)
     {
         ComPtr<ID3D12DescriptorHeap> heap =  default;
         D3D12_DESCRIPTOR_HEAP_DESC desc = default;
         desc.NumDescriptors = (uint) numDescriptors;
         desc.Type = type;
+        desc.Flags = flags;
         ThrowIfFailed(device.Get()->CreateDescriptorHeap(&desc, Windows.__uuidof<ID3D12DescriptorHeap>(), (void**) heap.GetAddressOf()));
         return heap;
     }
@@ -233,8 +235,7 @@ public sealed class DirectXContext : IDisposable
         var barrier = D3D12_RESOURCE_BARRIER.InitTransition(backBuffer, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_PRESENT);
         commandList->ResourceBarrier(1, &barrier);
 
-        var fenceValue = CommandQueue.ExecuteCommandList(RenderCommandList);
-        RenderCommandList = default;
+        var fenceValue = CommandQueue.ExecuteCommandList(ref RenderCommandList);
         Debug.Assert(RenderCommandList.Get() == null);
 
         var syncInterval = (uint) (Vsync ? 1 : 0);
@@ -246,7 +247,7 @@ public sealed class DirectXContext : IDisposable
 
         // Move to the next back buffer, and wait for the fence in case that previous frame has not finished yet.
         CurrentBackBufferIndex = SwapChain.Get()->GetCurrentBackBufferIndex();
-        CommandQueue.WaitForFenceValue(FrameFenceValues[CurrentBackBufferIndex], FenceEvent);
+        CommandQueue.WaitForFenceValue(FrameFenceValues[CurrentBackBufferIndex]);
     }
 
     public unsafe void UpdateBufferResource<T>(
@@ -336,16 +337,13 @@ public sealed class DirectXContext : IDisposable
         if (_disposed)
             return;
 
-        CommandQueue.Flush(FenceEvent);
         CommandQueue.Dispose(disposing);
-
-        if (FenceEvent != HANDLE.NULL)
-            Windows.CloseHandle(FenceEvent);
 
         Device.Dispose();
         SwapChain.Dispose();
         RenderCommandList.Dispose();
         RtvDescriptorHeap.Dispose();
+        DsVDescriptorHeap.Dispose();
         Fence.Dispose();
 
         foreach (var com in BackBuffers)
