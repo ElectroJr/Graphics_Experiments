@@ -11,9 +11,10 @@ public class Shader : IDisposable
 {
     public ComPtr<ID3DBlob> ShaderBlob;
 
+    public unsafe ID3DBlob* Get() => ShaderBlob.Get();
+
     public unsafe Shader(DirectXContext ctx, string fileName, string target, Assembly? assembly, string entryPoint = "main")
     {
-
         var source = GetEmbeddedSource(fileName, assembly);
         var entry = Encoding.UTF8.GetBytes(entryPoint + "\0");
         var fileNameBytes = Encoding.UTF8.GetBytes(fileName + "\0");
@@ -27,6 +28,7 @@ public class Shader : IDisposable
         ComPtr<ID3DBlob> shaderBlob = default;
         using ComPtr<ID3DBlob> errorBlob = default;
 
+        // TODO learn how to pre-compile shaders
         fixed (byte* pSource = source)
         fixed (byte* pFileName = fileNameBytes)
         fixed (byte* pEntryPoint = entry)

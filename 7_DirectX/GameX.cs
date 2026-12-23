@@ -91,9 +91,14 @@ public class GameX : SdlGame, IDisposable
         Context.Present();
     }
 
-    protected override void OnFramebufferResize(int width, int height)
+    protected sealed override void OnFramebufferResize(int width, int height)
     {
         base.OnFramebufferResize(width, height);
+        Resize(width, height);
+    }
+
+    protected virtual void Resize(int width, int height)
+    {
         throw new NotImplementedException();
     }
 
