@@ -15,12 +15,13 @@ public class Camera(Vector3 position, float aspectRatio)
     public Vector3 Position = position;
     public float AspectRatio = aspectRatio;
     public float Sensitivity = 0.2f;
+    public bool LeftHanded;
 
     public Vector3 Front => _front;
 
     public Vector3 Up => _up;
 
-    public Vector3 Right => _right;
+    public Vector3 Right => LeftHanded ? -_right :_right;
 
     public float Pitch
     {
@@ -71,21 +72,32 @@ public class Camera(Vector3 position, float aspectRatio)
         }
     }
 
+    public float FovRadians
+    {
+        get => _fov;
+        set => _fov = value;
+    }
+
     public Matrix4x4 GetViewMatrix()
     {
-        return Matrix4x4.CreateLookTo(Position, _front, _up);
+        return LeftHanded
+            ? Matrix4x4.CreateLookToLeftHanded(Position, _front, _up)
+            : Matrix4x4.CreateLookTo(Position, _front, _up);
     }
 
     public Matrix4x4 GetProjectionMatrix()
     {
-        return Matrix4x4.CreatePerspectiveFieldOfView(_fov, AspectRatio, 0.01f, 100f);
+        return LeftHanded
+                ? Matrix4x4.CreatePerspectiveFieldOfViewLeftHanded(_fov, AspectRatio, 0.01f, 100f)
+                : Matrix4x4.CreatePerspectiveFieldOfView(_fov, AspectRatio, 0.01f, 100f);
     }
 
     private void UpdateVectors()
     {
-        _front.X = MathF.Cos(_pitch) * MathF.Cos(_yaw);
+        var yaw = LeftHanded ? -_yaw : _yaw;
+        _front.X = MathF.Cos(_pitch) * MathF.Cos(yaw);
         _front.Y = MathF.Sin(_pitch);
-        _front.Z = MathF.Cos(_pitch) * MathF.Sin(_yaw);
+        _front.Z = MathF.Cos(_pitch) * MathF.Sin(yaw);
         _front = Vector3.Normalize(_front);
         _right = Vector3.Normalize(Vector3.Cross(_front, Vector3.UnitY));
         _up = Vector3.Normalize(Vector3.Cross(_right, _front));

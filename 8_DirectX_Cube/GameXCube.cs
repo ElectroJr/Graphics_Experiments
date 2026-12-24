@@ -19,6 +19,9 @@ public class GameXCube : GameX
     private ColorCube _cube;
     private readonly Shader _vtxShader;
     private readonly Shader _pxlShader;
+    private Matrix4x4 _projMatrix;
+    private Matrix4x4 _viewMatrix;
+    private Matrix4x4 _modelMatrix;
 
     public new static void Main()
     {
@@ -41,21 +44,70 @@ public class GameXCube : GameX
         _pipelineState = CreatePipelineStream(Context.Device.Get());
         ResizeDepthBuffer(width, height);
         Context.CommandQueue.WaitForFenceValue(fence);
+
+        Camera.Position =  new Vector3(0, 0, -10);
+        Camera.LeftHanded = true;
+        Camera.Yaw = -90;
+        // ReSharper disable once VirtualMemberCallInConstructor
+        UpdatePerspective();
     }
 
-    protected override void Resize(int width, int height)
-    {;
-        ResizeDepthBuffer(width, height);
-
-        // TODO other textures
-        throw new NotImplementedException();
-    }
-
-    private unsafe void ResizeDepthBuffer(int width, int height, bool flush = true)
+    protected override void Update(float elapsed)
     {
-        if (flush)
-            Context.CommandQueue.Flush();
+        base.Update(elapsed);
 
+        // Update the model matrix.
+        var seconds = (float) (DateTime.Now - Start).TotalSeconds;
+        var angle = seconds * 90.0f;
+        var rotationAxis = new Vector3(0, 1, 1);
+        _modelMatrix = Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(rotationAxis), DegreesToRadians(angle));
+        _viewMatrix = Camera.GetViewMatrix();
+    }
+
+    protected override unsafe void RenderX(ID3D12GraphicsCommandList* commandList)
+    {
+        // Clear screen & depth
+        base.RenderX(commandList);
+        Context.ClearDepth(commandList);
+
+        // Set pipeline & signature
+        commandList->SetPipelineState(_pipelineState.Get());
+        commandList->SetGraphicsRootSignature(_rootSignature.Get());
+
+        // Set up input assembler
+        var vbo = _cube.VboView;
+        var ebo = _cube.EboView;
+        commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY.D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        commandList->IASetVertexBuffers(0, 1, &vbo);
+        commandList->IASetIndexBuffer(&ebo);
+
+        // Set up rasterizer
+        var vp = Viewport;
+        var rect = ScissorRect;
+        commandList->RSSetViewports(1, &vp);
+        commandList->RSSetScissorRects(1, &rect);
+
+        // Bind RT
+        var rtv = Context.GetCurrentRtv();
+        var dsv = Context.GetDsv();
+        commandList->OMSetRenderTargets(1, &rtv, false, &dsv);
+
+        // Update the MVP matrix
+        var mvpMatrix = _modelMatrix * _viewMatrix * _projMatrix;
+        commandList->SetGraphicsRoot32BitConstants(0, (uint) (sizeof(Matrix4x4) / sizeof(float)), &mvpMatrix, 0);
+
+        // Draw the cube
+        commandList->DrawIndexedInstanced((uint) ColorCube.Indices.Length, 1, 0, 0, 0);
+    }
+
+    protected override void OnFramebufferResize(int width, int height)
+    {
+        base.OnFramebufferResize(width, height);
+        ResizeDepthBuffer(width, height);
+    }
+
+    private unsafe void ResizeDepthBuffer(int width, int height)
+    {
         _depthBuffer.Dispose();
         _depthBuffer = CreateDepthBuff(width, height);
 
@@ -65,9 +117,7 @@ public class GameXCube : GameX
         dsv.ViewDimension = D3D12_DSV_DIMENSION.D3D12_DSV_DIMENSION_TEXTURE2D;
         dsv.Texture2D.MipSlice = 0;
         dsv.Flags = D3D12_DSV_FLAGS.D3D12_DSV_FLAG_NONE;
-
-        Context.Device.Get()->CreateDepthStencilView(_depthBuffer.Get(), &dsv,
-            Context.DsVDescriptorHeap.Get()->GetCPUDescriptorHandleForHeapStart());
+        Context.Device.Get()->CreateDepthStencilView(_depthBuffer.Get(), &dsv, Context.GetDsv());
     }
 
     private unsafe ComPtr<ID3D12Resource> CreateDepthBuff(int width, int height)
@@ -201,7 +251,7 @@ public class GameXCube : GameX
     protected override void UpdatePerspective()
     {
         base.UpdatePerspective();
-        var proj = Camera.GetProjectionMatrix();
+        _projMatrix = Camera.GetProjectionMatrix();
     }
 
     protected override void Dispose(bool disposing)

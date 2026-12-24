@@ -6,10 +6,11 @@ using static SDL3.SDL;
 using DirectXLib;
 using GameLib;
 using TerraFX.Interop.DirectX;
+using static DirectXLib.DirectXContext;
 
 namespace DirectXDemo;
 
-public class GameX : SdlGame, IDisposable
+public class GameX : SdlGame
 {
     public const int NumBuffers = 2;
     protected readonly HWND Hwnd;
@@ -17,8 +18,10 @@ public class GameX : SdlGame, IDisposable
 
     private ulong _frameCounter;
     private float _elapsed;
-    private readonly DateTime _start;
+    protected readonly DateTime Start;
     private bool _disposed;
+    public D3D12_VIEWPORT Viewport;
+    public RECT ScissorRect;
 
     public static void Main()
     {
@@ -39,10 +42,18 @@ public class GameX : SdlGame, IDisposable
 
         // ReSharper disable once VirtualMemberCallInConstructor
         UpdatePerspective();
-        _start = DateTime.Now;
+        Start = DateTime.Now;
+        Viewport = new D3D12_VIEWPORT(0.0f, 0.0f, width, height);
+        ScissorRect = new RECT
+        {
+            left = D3D12.D3D12_VIEWPORT_BOUNDS_MIN,
+            top = D3D12.D3D12_VIEWPORT_BOUNDS_MIN,
+            right = D3D12.D3D12_VIEWPORT_BOUNDS_MAX,
+            bottom = D3D12.D3D12_VIEWPORT_BOUNDS_MAX
+        };
     }
 
-    protected override void Render(float elapsed)
+    protected override void Update(float elapsed)
     {
         _elapsed += elapsed;
         _frameCounter++;
@@ -52,17 +63,16 @@ public class GameX : SdlGame, IDisposable
             _frameCounter = 0;
             _elapsed = 0;
         }
+    }
 
+    protected override void Render(float elapsed)
+    {
         unsafe
         {
             var backBuffer = Context.BackBuffers[Context.CurrentBackBufferIndex].Get();
             Debug.Assert(Context.RenderCommandList.Get() == null);
             Context.RenderCommandList = Context.CommandQueue.GetCommandList();
-
-            // Barrier, buffer must be moved back to render state.
-            var barrier = D3D12_RESOURCE_BARRIER.InitTransition(backBuffer, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_RENDER_TARGET);
-            Context.RenderCommandList.Get()->ResourceBarrier(1, &barrier);
-
+            TransitionResource(Context.RenderCommandList.Get(), backBuffer, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_RENDER_TARGET);
             RenderX(Context.RenderCommandList.Get());
         }
     }
@@ -70,19 +80,11 @@ public class GameX : SdlGame, IDisposable
     protected virtual unsafe void RenderX(ID3D12GraphicsCommandList* cmd)
     {
         // Clear screen
-        var seconds = (float)(DateTime.Now - _start).TotalSeconds;
+        var seconds = (float)(DateTime.Now - Start).TotalSeconds;
         var hue = seconds * 36;
         var c = Utilities.FromHsv(hue, 1, 1);
         var color = new Vector4(c.R, c.G, c.B, c.A)/255f;
-        Clear(cmd, color);
-    }
-
-    protected unsafe void Clear(ID3D12GraphicsCommandList* cmd, Vector4 color)
-    {
-        var clearColor = stackalloc float[] {color.X, color.Y, color.Z, color.W};
-        var rtv = Context.RtvDescriptorHeap.Get()->GetCPUDescriptorHandleForHeapStart();
-        rtv.Offset((int) (Context.CurrentBackBufferIndex * Context.RtvDescriptorSize));
-        cmd->ClearRenderTargetView(rtv, clearColor, 0, null);
+        Context.Clear(cmd, color);
     }
 
     protected override void Swap()
@@ -91,15 +93,11 @@ public class GameX : SdlGame, IDisposable
         Context.Present();
     }
 
-    protected sealed override void OnFramebufferResize(int width, int height)
+    protected override void OnFramebufferResize(int width, int height)
     {
         base.OnFramebufferResize(width, height);
-        Resize(width, height);
-    }
-
-    protected virtual void Resize(int width, int height)
-    {
-        throw new NotImplementedException();
+        Viewport = new D3D12_VIEWPORT(0.0f, 0.0f, width, height);
+        Context.Resize(width, height);
     }
 
     protected override void Dispose(bool disposing)

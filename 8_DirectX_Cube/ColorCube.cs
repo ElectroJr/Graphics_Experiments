@@ -7,25 +7,25 @@ namespace DirectXCube;
 
 public sealed class ColorCube : IDisposable
 {
-    private ComPtr<ID3D12Resource> _cubeVbo;
-    private ComPtr<ID3D12Resource> _cubeEbo;
-    private D3D12_VERTEX_BUFFER_VIEW _cubeVboView;
-    private D3D12_INDEX_BUFFER_VIEW _cubeEboView;
+    private ComPtr<ID3D12Resource> _vbo;
+    private ComPtr<ID3D12Resource> _ebo;
+    public readonly D3D12_VERTEX_BUFFER_VIEW VboView;
+    public readonly D3D12_INDEX_BUFFER_VIEW EboView;
 
     private ComPtr<ID3D12Resource> _intermediateVbo;
     private ComPtr<ID3D12Resource> _intermediateEbo;
 
     public unsafe ColorCube(DirectXContext ctx, ComPtr<ID3D12GraphicsCommandList> cmdList)
     {
-        ctx.UpdateBufferResource(cmdList, out _intermediateVbo, out _cubeVbo, Vertices);
-        _cubeVboView.BufferLocation = _cubeVbo.Get()->GetGPUVirtualAddress();
-        _cubeVboView.SizeInBytes = (uint) (Vertices.Length * sizeof(VertexPosColor));
-        _cubeVboView.StrideInBytes = (uint) sizeof(VertexPosColor);
+        ctx.UpdateBufferResource(cmdList, out _intermediateVbo, out _vbo, Vertices);
+        VboView.BufferLocation = _vbo.Get()->GetGPUVirtualAddress();
+        VboView.SizeInBytes = (uint) (Vertices.Length * sizeof(VertexPosColor));
+        VboView.StrideInBytes = (uint) sizeof(VertexPosColor);
 
-        ctx.UpdateBufferResource(cmdList, out _intermediateEbo, out _cubeEbo, Indices);
-        _cubeEboView.BufferLocation = _cubeEbo.Get()->GetGPUVirtualAddress();
-        _cubeEboView.Format = DXGI_FORMAT.DXGI_FORMAT_R16_UINT;
-        _cubeEboView.SizeInBytes = (uint) (Vertices.Length * sizeof(ushort));
+        ctx.UpdateBufferResource(cmdList, out _intermediateEbo, out _ebo, Indices);
+        EboView.BufferLocation = _ebo.Get()->GetGPUVirtualAddress();
+        EboView.Format = DXGI_FORMAT.DXGI_FORMAT_R16_UINT;
+        EboView.SizeInBytes = (uint) (Indices.Length * sizeof(ushort));
     }
 
     public static readonly VertexPosColor[] Vertices =
@@ -56,8 +56,8 @@ public sealed class ColorCube : IDisposable
     {
         // TODO SAFETY
         // need to ensure render queue has been flushed before cube is destroyed.
-        _cubeVbo.Dispose();
-        _cubeEbo.Dispose();
+        _vbo.Dispose();
+        _ebo.Dispose();
         _intermediateVbo.Dispose();
         _intermediateEbo.Dispose();
     }

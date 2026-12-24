@@ -18,10 +18,10 @@ public class CommandQueue : IDisposable
     private readonly unsafe ID3D12Device2* _device;
     private HANDLE _fenceEvent;
 
-    public unsafe CommandQueue(ComPtr<ID3D12Device2> device, D3D12_COMMAND_LIST_TYPE type)
+    public unsafe CommandQueue(ID3D12Device2* device, D3D12_COMMAND_LIST_TYPE type)
     {
         Type = type;
-        _device = device.Get();
+        _device = device;
         Queue = CreateCommandQueue();
         _fence = CreateFence();
         _fenceEvent = Windows.CreateEventW(null, false, false, null);
@@ -41,10 +41,10 @@ public class CommandQueue : IDisposable
         return queue;
     }
 
-    private unsafe ComPtr<ID3D12GraphicsCommandList> CreateCommandList(ComPtr<ID3D12CommandAllocator> commandAllocator)
+    private unsafe ComPtr<ID3D12GraphicsCommandList> CreateCommandList(ID3D12CommandAllocator* commandAllocator)
     {
         ComPtr<ID3D12GraphicsCommandList> commandList = default;
-        ThrowIfFailed(_device->CreateCommandList(0, Type, commandAllocator.Get(), null, Windows.__uuidof<ID3D12GraphicsCommandList>(), (void**) commandList.GetAddressOf()));
+        ThrowIfFailed(_device->CreateCommandList(0, Type, commandAllocator, null, Windows.__uuidof<ID3D12GraphicsCommandList>(), (void**) commandList.GetAddressOf()));
         return commandList;
     }
 
@@ -87,13 +87,13 @@ public class CommandQueue : IDisposable
         return fenceValueForSignal;
     }
 
-    public unsafe void WaitForFenceValue(ulong value, uint miliseconds = uint.MaxValue)
+    public unsafe void WaitForFenceValue(ulong value, uint milli = uint.MaxValue)
     {
         if (IsFenceComplete(value))
             return;
 
         ThrowIfFailed(_fence.Get()->SetEventOnCompletion(value, _fenceEvent));
-        Windows.WaitForSingleObject(_fenceEvent, miliseconds);
+        Windows.WaitForSingleObject(_fenceEvent, milli);
     }
 
     public unsafe bool IsFenceComplete(ulong value) => _fence.Get()->GetCompletedValue() >= value;
@@ -127,6 +127,7 @@ public class CommandQueue : IDisposable
     }
 
     public static implicit operator ComPtr<ID3D12CommandQueue>(CommandQueue q) => q.Queue;
+    public static unsafe implicit operator ID3D12CommandQueue*(CommandQueue q) => q.Queue.Get();
 
 
     public void Dispose()

@@ -43,13 +43,17 @@ public class GameGpuCompute : GameGpuObj
         return cs;
     }
 
+    protected override void Update(float elapsed)
+    {
+        base.Update(elapsed);
+        var proj = Camera.GetProjectionMatrix();
+        var view = Camera.GetViewMatrix();
+        Mat = Matrix4.Invert((Matrix4) (view * proj));
+    }
+
     protected override void Render(float elapsed)
     {
         GL.Clear(ClearBufferMask.ColorBufferBit);
-
-        var proj = Camera.GetProjectionMatrix();
-        var view = Camera.GetViewMatrix();
-        Mat = Matrix4.Invert((Matrix4)(view * proj));
 
         // Draw scene to render target
         RaytraceShader.Use();

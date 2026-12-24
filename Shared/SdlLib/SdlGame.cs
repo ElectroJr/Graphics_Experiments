@@ -94,7 +94,9 @@ public abstract class SdlGame: IDisposable
                 _watchUpdate.Restart();
                 ProcessInput(elapsed, ref quit);
                 ProcessMouse();
+                Update(elapsed);
                 Render(elapsed);
+                Swap();
             }
 
             // The time we have left to the next update.
@@ -102,8 +104,6 @@ public abstract class SdlGame: IDisposable
             var timeToNextUpdate = updatePeriod - _watchUpdate.Elapsed.TotalSeconds;
             if (timeToNextUpdate > 0)
                 AccurateSleep(timeToNextUpdate, timePeriod);
-
-            Swap();
         }
 
         Close();
@@ -154,7 +154,8 @@ public abstract class SdlGame: IDisposable
                 }
                 case (uint) SDL_EVENT_WINDOW_RESIZED:
                     var e3 = Unsafe.As<SDL_Event, SDL_WindowEvent>(ref e);
-                    OnFramebufferResize(e3.data1, e3.data2);
+                    if (e3.data1 != Width || e3.data2 != Height)
+                        OnFramebufferResize(e3.data1, e3.data2);
                     break;
             }
         }
@@ -283,6 +284,10 @@ public abstract class SdlGame: IDisposable
     }
 
     public float DegreesToRadians(float d) => d / 180 * MathF.PI;
+
+    protected virtual void Update(float elapsed)
+    {
+    }
 
     protected abstract void Render(float elapsed);
 

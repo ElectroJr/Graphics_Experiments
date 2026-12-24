@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using TerraFX.Interop.DirectX;
 using TerraFX.Interop.Windows;
@@ -8,14 +9,14 @@ namespace DirectXLib;
 public sealed class DirectXContext : IDisposable
 {
     public HWND Hwnd;
-    public int NumBuffers;
+    public int NumFrames;
     public uint Width;
     public uint Height;
     public ComPtr<ID3D12Device2> Device;
     public CommandQueue CommandQueue;
     public ComPtr<IDXGISwapChain4> SwapChain;
     public ComPtr<ID3D12DescriptorHeap> RtvDescriptorHeap;
-    public ComPtr<ID3D12DescriptorHeap> DsVDescriptorHeap;
+    public ComPtr<ID3D12DescriptorHeap> DsvDescriptorHeap;
     public ComPtr<ID3D12GraphicsCommandList> RenderCommandList;
     public ComPtr<ID3D12Resource>[] BackBuffers;
     public uint CurrentBackBufferIndex;
@@ -25,10 +26,10 @@ public sealed class DirectXContext : IDisposable
     public readonly bool TearingSupported;
     public bool Vsync = true;
 
-    public unsafe DirectXContext(HWND hwnd, uint width, uint height, int numBuffers)
+    public unsafe DirectXContext(HWND hwnd, uint width, uint height, int numFrames)
     {
         Hwnd = hwnd;
-        NumBuffers = numBuffers;
+        NumFrames = numFrames;
         Width = width;
         Height = height;
         EnableDebugLayer();
@@ -39,16 +40,14 @@ public sealed class DirectXContext : IDisposable
         using var adapter = GetAdapter();
         Device = CreateDevice(adapter);
         CommandQueue = new CommandQueue(Device, D3D12_COMMAND_LIST_TYPE.D3D12_COMMAND_LIST_TYPE_DIRECT);
-        SwapChain = CreateSwapChain(Hwnd, CommandQueue, Width, Height, NumBuffers);
+        SwapChain = CreateSwapChain(Hwnd, CommandQueue, Width, Height, NumFrames);
         CurrentBackBufferIndex = SwapChain.Get()->GetCurrentBackBufferIndex();
-        RtvDescriptorHeap = CreateDescriptorHeap(Device, D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_RTV, numBuffers);
-        DsVDescriptorHeap = CreateDescriptorHeap(Device, D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1);
+        RtvDescriptorHeap = CreateDescriptorHeap(Device, D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_RTV, numFrames);
+        DsvDescriptorHeap = CreateDescriptorHeap(Device, D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1);
         RtvDescriptorSize = Device.Get()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-        BackBuffers = new ComPtr<ID3D12Resource>[numBuffers];
+        BackBuffers = new ComPtr<ID3D12Resource>[numFrames];
         UpdateRenderTargetViews(Device, SwapChain, RtvDescriptorHeap, BackBuffers);
-        FrameFenceValues = new ulong[numBuffers];
-
-        adapter.Dispose();
+        FrameFenceValues = new ulong[numFrames];
     }
 
     [Conditional("DEBUG")]
@@ -66,7 +65,6 @@ public sealed class DirectXContext : IDisposable
         ThrowIfFailed(DirectX.DXGIGetDebugInterface1(0, Windows.__uuidof<IDXGIDebug1>(), (void**) dbg.GetAddressOf()));
         dbg.Get()->ReportLiveObjects(DXGI.DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_FLAGS.DXGI_DEBUG_RLO_ALL);
     }
-
 
     private static unsafe ComPtr<IDXGIAdapter4> GetAdapter()
     {
@@ -117,10 +115,10 @@ public sealed class DirectXContext : IDisposable
         return dxgiAdapter4;
     }
 
-    private static unsafe ComPtr<ID3D12Device2> CreateDevice(ComPtr<IDXGIAdapter4> adapter)
+    private static unsafe ComPtr<ID3D12Device2> CreateDevice(IDXGIAdapter4* adapter)
     {
         ComPtr<ID3D12Device2> device = default;
-        ThrowIfFailed(DirectX.D3D12CreateDevice((IUnknown*) adapter.Get(), D3D_FEATURE_LEVEL.D3D_FEATURE_LEVEL_11_0, Windows.__uuidof<ID3D12Device2>(),
+        ThrowIfFailed(DirectX.D3D12CreateDevice((IUnknown*) adapter, D3D_FEATURE_LEVEL.D3D_FEATURE_LEVEL_11_0, Windows.__uuidof<ID3D12Device2>(),
             (void**) device.GetAddressOf()));
 
 #if DEBUG
@@ -176,7 +174,7 @@ public sealed class DirectXContext : IDisposable
         return allowTearing;
     }
 
-    private static unsafe ComPtr<IDXGISwapChain4> CreateSwapChain(HWND hWnd, ComPtr<ID3D12CommandQueue> commandQueue, uint width, uint height, int bufferCount)
+    private static unsafe ComPtr<IDXGISwapChain4> CreateSwapChain(HWND hWnd, ID3D12CommandQueue* commandQueue, uint width, uint height, int bufferCount)
     {
         ComPtr<IDXGISwapChain4> dxgiSwapChain4 = default;
         using ComPtr<IDXGIFactory4> dxgiFactory4 = default;
@@ -200,7 +198,7 @@ public sealed class DirectXContext : IDisposable
         swapChainDesc.Flags = (uint) (CheckTearingSupport() ? DXGI_SWAP_CHAIN_FLAG.DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
         using ComPtr<IDXGISwapChain1> swapChain1 = default;
         ThrowIfFailed(dxgiFactory4.Get()->CreateSwapChainForHwnd(
-            (IUnknown*) commandQueue.Get(),
+            (IUnknown*) commandQueue,
             hWnd,
             &swapChainDesc,
             null,
@@ -214,7 +212,7 @@ public sealed class DirectXContext : IDisposable
         return dxgiSwapChain4;
     }
 
-    public static unsafe ComPtr<ID3D12DescriptorHeap> CreateDescriptorHeap(ComPtr<ID3D12Device2> device, D3D12_DESCRIPTOR_HEAP_TYPE type, int numDescriptors,
+    public static unsafe ComPtr<ID3D12DescriptorHeap> CreateDescriptorHeap(ID3D12Device2* device, D3D12_DESCRIPTOR_HEAP_TYPE type, int numDescriptors,
         D3D12_DESCRIPTOR_HEAP_FLAGS flags = D3D12_DESCRIPTOR_HEAP_FLAGS.D3D12_DESCRIPTOR_HEAP_FLAG_NONE)
     {
         ComPtr<ID3D12DescriptorHeap> heap =  default;
@@ -222,17 +220,14 @@ public sealed class DirectXContext : IDisposable
         desc.NumDescriptors = (uint) numDescriptors;
         desc.Type = type;
         desc.Flags = flags;
-        ThrowIfFailed(device.Get()->CreateDescriptorHeap(&desc, Windows.__uuidof<ID3D12DescriptorHeap>(), (void**) heap.GetAddressOf()));
+        ThrowIfFailed(device->CreateDescriptorHeap(&desc, Windows.__uuidof<ID3D12DescriptorHeap>(), (void**) heap.GetAddressOf()));
         return heap;
     }
 
-    public static unsafe void UpdateRenderTargetViews(ComPtr<ID3D12Device2> d, ComPtr<IDXGISwapChain4> c, ComPtr<ID3D12DescriptorHeap> descriptorHeap, ComPtr<ID3D12Resource>[] buffers)
+    public static unsafe void UpdateRenderTargetViews(ID3D12Device2* device, IDXGISwapChain4* chain, ID3D12DescriptorHeap* descriptorHeap, ComPtr<ID3D12Resource>[] buffers)
     {
-        var device = d.Get();
-        var chain = c.Get();
-
         var rtvDescriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-        var rtvHandle = descriptorHeap.Get()->GetCPUDescriptorHandleForHeapStart();
+        var rtvHandle = descriptorHeap->GetCPUDescriptorHandleForHeapStart();
 
         for (uint i = 0; i < buffers.Length; ++i)
         {
@@ -252,8 +247,7 @@ public sealed class DirectXContext : IDisposable
         var backBuffer = BackBuffers[CurrentBackBufferIndex].Get();
         var commandList = RenderCommandList.Get();
 
-        var barrier = D3D12_RESOURCE_BARRIER.InitTransition(backBuffer, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_PRESENT);
-        commandList->ResourceBarrier(1, &barrier);
+        TransitionResource(commandList, backBuffer, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_PRESENT);
 
         var fenceValue = CommandQueue.ExecuteCommandList(ref RenderCommandList);
         Debug.Assert(RenderCommandList.Get() == null);
@@ -271,7 +265,7 @@ public sealed class DirectXContext : IDisposable
     }
 
     public unsafe void UpdateBufferResource<T>(
-        ComPtr<ID3D12GraphicsCommandList> commandList,
+        ID3D12GraphicsCommandList* commandList,
         out ComPtr<ID3D12Resource> pDestinationResource,
         out ComPtr<ID3D12Resource> pIntermediateResource,
         Span<T> bufferData,
@@ -290,10 +284,44 @@ public sealed class DirectXContext : IDisposable
             subresourceData.RowPitch = bufferData.Length;
             subresourceData.SlicePitch = subresourceData.RowPitch;
 
-#pragma warning disable CA1416
-            DirectX.UpdateSubresources(commandList.Get(), pDestinationResource.Get(), pIntermediateResource.Get(), 0, 0, 1, &subresourceData);
-#pragma warning restore CA1416
+            DirectX.UpdateSubresources(commandList, pDestinationResource.Get(), pIntermediateResource.Get(), 0, 0, 1, &subresourceData);
         }
+    }
+
+    public static unsafe void TransitionResource(ID3D12GraphicsCommandList* commandList, ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after)
+    {
+        var barrier = D3D12_RESOURCE_BARRIER.InitTransition(resource, before, after);
+        commandList->ResourceBarrier(1, &barrier);
+    }
+
+    public unsafe void Clear(ID3D12GraphicsCommandList* cmd, Vector4 color)
+    {
+        Clear(cmd, GetCurrentRtv(), color);
+    }
+
+    public unsafe void ClearDepth(ID3D12GraphicsCommandList* cmd, float depth = 1)
+    {
+        cmd->ClearDepthStencilView(GetDsv(), D3D12_CLEAR_FLAGS.D3D12_CLEAR_FLAG_DEPTH, depth, 0, 0, null);
+    }
+
+    public static unsafe void ClearDepth(ID3D12GraphicsCommandList* cmd, D3D12_CPU_DESCRIPTOR_HANDLE dsv, float depth = 1)
+    {
+        cmd->ClearDepthStencilView(dsv, D3D12_CLEAR_FLAGS.D3D12_CLEAR_FLAG_DEPTH, depth, 0, 0, null);
+    }
+
+    public unsafe D3D12_CPU_DESCRIPTOR_HANDLE GetCurrentRtv()
+    {
+        var rtv = RtvDescriptorHeap.Get()->GetCPUDescriptorHandleForHeapStart();
+        rtv.Offset((int) (CurrentBackBufferIndex * RtvDescriptorSize));
+        return rtv;
+    }
+
+    public unsafe D3D12_CPU_DESCRIPTOR_HANDLE GetDsv() => DsvDescriptorHeap.Get()->GetCPUDescriptorHandleForHeapStart();
+
+    public static unsafe void Clear(ID3D12GraphicsCommandList* commandList, D3D12_CPU_DESCRIPTOR_HANDLE rtv, Vector4 color)
+    {
+        var clearColor = stackalloc float[] {color.X, color.Y, color.Z, color.W};
+        commandList->ClearRenderTargetView(rtv, clearColor, 0, null);
     }
 
     private unsafe ComPtr<ID3D12Resource> CreateUploadResource(ulong size)
@@ -335,7 +363,26 @@ public sealed class DirectXContext : IDisposable
 
         Marshal.ThrowExceptionForHR(hr);
         throw new Exception();
+    }
 
+    public unsafe void Resize(int width, int height)
+    {
+        Console.WriteLine($"Resizing: {width}x{height}");
+        CommandQueue.Flush();
+        for (var i = 0; i < NumFrames; ++i)
+        {
+            // Any references to the back buffers must be released
+            // before the swap chain can be resized.
+            BackBuffers[i].Reset();
+            FrameFenceValues[i] = FrameFenceValues[CurrentBackBufferIndex];
+        }
+
+        DXGI_SWAP_CHAIN_DESC swapChainDesc = default;
+        ThrowIfFailed(SwapChain.Get()->GetDesc(&swapChainDesc));
+        ThrowIfFailed(SwapChain.Get()->ResizeBuffers((uint) NumFrames, (uint) width, (uint) height, swapChainDesc.BufferDesc.Format, swapChainDesc.Flags));
+
+        CurrentBackBufferIndex = SwapChain.Get()->GetCurrentBackBufferIndex();
+        UpdateRenderTargetViews(Device, SwapChain, RtvDescriptorHeap, BackBuffers);
     }
 
     public static bool Succeeded(HRESULT hr) => hr.SUCCEEDED && !hr.FAILED;
@@ -375,8 +422,8 @@ public sealed class DirectXContext : IDisposable
         RtvDescriptorHeap.Dispose();
         RtvDescriptorHeap = default;
 
-        DsVDescriptorHeap.Dispose();
-        DsVDescriptorHeap = default;
+        DsvDescriptorHeap.Dispose();
+        DsvDescriptorHeap = default;
 
         foreach (var com in BackBuffers)
         {
