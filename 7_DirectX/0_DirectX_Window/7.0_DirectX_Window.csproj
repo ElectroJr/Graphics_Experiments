@@ -15,9 +15,9 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\Shared\DirectXLib\DirectXLib.csproj" />
-      <ProjectReference Include="..\Shared\GameLib\GameLib.csproj" />
-      <ProjectReference Include="..\Shared\SdlLib\SdlLib.csproj" />
+      <ProjectReference Include="..\..\Shared\DirectXLib\DirectXLib.csproj" />
+      <ProjectReference Include="..\..\Shared\GameLib\GameLib.csproj" />
+      <ProjectReference Include="..\..\Shared\SdlLib\SdlLib.csproj" />
     </ItemGroup>
 
 </Project>

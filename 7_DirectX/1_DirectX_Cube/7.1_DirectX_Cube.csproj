@@ -13,8 +13,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\7_DirectX\7_DirectX.csproj" />
-      <ProjectReference Include="..\Shared\SdlLib\SdlLib.csproj" />
+      <ProjectReference Include="..\0_DirectX_Window\7.0_DirectX_Window.csproj" />
     </ItemGroup>
 
 </Project>
