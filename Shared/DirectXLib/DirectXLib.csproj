@@ -8,7 +8,12 @@
     </PropertyGroup>
 
     <ItemGroup>
+      <PackageReference Include="StbImageSharp" Version="2.30.16" />
       <PackageReference Include="TerraFX.Interop.Windows" Version="10.0.28000" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\GameLib\GameLib.csproj" />
     </ItemGroup>
 
 </Project>

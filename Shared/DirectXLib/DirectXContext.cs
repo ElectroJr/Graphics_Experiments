@@ -15,8 +15,22 @@ public sealed class DirectXContext : IDisposable
     public ComPtr<ID3D12Device2> Device;
     public CommandQueue CommandQueue;
     public ComPtr<IDXGISwapChain4> SwapChain;
+
+    /// <summary>
+    /// Render Target View (RTV) descriptor heap
+    /// </summary>
     public ComPtr<ID3D12DescriptorHeap> RtvDescriptorHeap;
+
+    /// <summary>
+    /// Depth/Stencil View (DSV) descriptor heap
+    /// </summary>
     public ComPtr<ID3D12DescriptorHeap> DsvDescriptorHeap;
+
+    /// <summary>
+    /// Shader Resource View (SRV) descriptor heap
+    /// </summary>
+    public ComPtr<ID3D12DescriptorHeap> SrvDescriptorHeap;
+
     public ComPtr<ID3D12GraphicsCommandList> RenderCommandList;
     public ComPtr<ID3D12Resource>[] BackBuffers;
     public uint CurrentBackBufferIndex;
@@ -43,6 +57,7 @@ public sealed class DirectXContext : IDisposable
         SwapChain = CreateSwapChain(Hwnd, CommandQueue, Width, Height, NumFrames);
         CurrentBackBufferIndex = SwapChain.Get()->GetCurrentBackBufferIndex();
         RtvDescriptorHeap = CreateDescriptorHeap(Device, D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_RTV, numFrames);
+        SrvDescriptorHeap = CreateDescriptorHeap(Device, D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1, flags:D3D12_DESCRIPTOR_HEAP_FLAGS.D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE);
         DsvDescriptorHeap = CreateDescriptorHeap(Device, D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1);
         RtvDescriptorSize = Device.Get()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE.D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
         BackBuffers = new ComPtr<ID3D12Resource>[numFrames];
@@ -212,6 +227,55 @@ public sealed class DirectXContext : IDisposable
         return dxgiSwapChain4;
     }
 
+    public unsafe ComPtr<ID3D12Resource> CreateTextureResource(int width, int height, DXGI_FORMAT fmt)
+    {
+        var textureDesc = D3D12_RESOURCE_DESC.Tex2D(
+            fmt,
+            (uint) width,
+            (uint) height,
+            mipLevels: 1
+        );
+
+        return CreateResource(&textureDesc);
+    }
+
+    public unsafe ComPtr<ID3D12Resource> CreateBufferResource(ulong size, D3D12_RESOURCE_FLAGS flags = D3D12_RESOURCE_FLAGS.D3D12_RESOURCE_FLAG_NONE)
+    {
+        var desc = D3D12_RESOURCE_DESC.Buffer(size, flags);
+        return CreateResource(&desc);
+    }
+
+    public unsafe ComPtr<ID3D12Resource> CreateResource(D3D12_RESOURCE_DESC* desc, D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_COMMON)
+    {
+        ComPtr<ID3D12Resource> pDestinationResource = default;
+        var heapProps = new D3D12_HEAP_PROPERTIES(D3D12_HEAP_TYPE.D3D12_HEAP_TYPE_DEFAULT);
+        ThrowIfFailed(Device.Get()->CreateCommittedResource(
+            &heapProps,
+            D3D12_HEAP_FLAGS.D3D12_HEAP_FLAG_NONE,
+            desc,
+            state,
+            null,
+            Windows.__uuidof<ID3D12Resource>(),
+            (void**) pDestinationResource.GetAddressOf()));
+        return pDestinationResource;
+    }
+
+    public unsafe ComPtr<ID3D12Resource> CreateUploadResource(ulong size)
+    {
+        ComPtr<ID3D12Resource> uploadBuffer = default;
+        var heapProps = new D3D12_HEAP_PROPERTIES(D3D12_HEAP_TYPE.D3D12_HEAP_TYPE_UPLOAD);
+        var desc = D3D12_RESOURCE_DESC.Buffer(size);
+        ThrowIfFailed(Device.Get()->CreateCommittedResource(
+            &heapProps,
+            D3D12_HEAP_FLAGS.D3D12_HEAP_FLAG_NONE,
+            &desc,
+            D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_GENERIC_READ,
+            null,
+            Windows.__uuidof<ID3D12Resource>(),
+            (void**) uploadBuffer.GetAddressOf()));
+        return uploadBuffer;
+    }
+
     public static unsafe ComPtr<ID3D12DescriptorHeap> CreateDescriptorHeap(ID3D12Device2* device, D3D12_DESCRIPTOR_HEAP_TYPE type, int numDescriptors,
         D3D12_DESCRIPTOR_HEAP_FLAGS flags = D3D12_DESCRIPTOR_HEAP_FLAGS.D3D12_DESCRIPTOR_HEAP_FLAG_NONE)
     {
@@ -324,38 +388,6 @@ public sealed class DirectXContext : IDisposable
         commandList->ClearRenderTargetView(rtv, clearColor, 0, null);
     }
 
-    private unsafe ComPtr<ID3D12Resource> CreateUploadResource(ulong size)
-    {
-        ComPtr<ID3D12Resource> pIntermediateResource = default;
-        var heapProps = new D3D12_HEAP_PROPERTIES(D3D12_HEAP_TYPE.D3D12_HEAP_TYPE_UPLOAD);
-        var desc = D3D12_RESOURCE_DESC.Buffer(size);
-        ThrowIfFailed(Device.Get()->CreateCommittedResource(
-            &heapProps,
-            D3D12_HEAP_FLAGS.D3D12_HEAP_FLAG_NONE,
-            &desc,
-            D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_GENERIC_READ,
-            null,
-            Windows.__uuidof<ID3D12Resource>(),
-            (void**) pIntermediateResource.GetAddressOf()));
-        return pIntermediateResource;
-    }
-
-    public unsafe ComPtr<ID3D12Resource> CreateBufferResource(ulong size, D3D12_RESOURCE_FLAGS flags = D3D12_RESOURCE_FLAGS.D3D12_RESOURCE_FLAG_NONE)
-    {
-        ComPtr<ID3D12Resource> pDestinationResource = default;
-        var heapProps = new D3D12_HEAP_PROPERTIES(D3D12_HEAP_TYPE.D3D12_HEAP_TYPE_DEFAULT);
-        var desc = D3D12_RESOURCE_DESC.Buffer(size, flags);
-        ThrowIfFailed(Device.Get()->CreateCommittedResource(
-            &heapProps,
-            D3D12_HEAP_FLAGS.D3D12_HEAP_FLAG_NONE,
-            &desc,
-            D3D12_RESOURCE_STATES.D3D12_RESOURCE_STATE_COMMON,
-            null,
-            Windows.__uuidof<ID3D12Resource>(),
-            (void**) pDestinationResource.GetAddressOf()));
-        return pDestinationResource;
-    }
-
     public static bool ThrowIfFailed(HRESULT hr)
     {
         if (Succeeded(hr))
@@ -424,6 +456,9 @@ public sealed class DirectXContext : IDisposable
 
         DsvDescriptorHeap.Dispose();
         DsvDescriptorHeap = default;
+
+        SrvDescriptorHeap.Dispose();
+        SrvDescriptorHeap = default;
 
         foreach (var com in BackBuffers)
         {

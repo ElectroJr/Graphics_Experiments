@@ -15,7 +15,7 @@ public sealed class ColorCube : IDisposable
     private ComPtr<ID3D12Resource> _intermediateVbo;
     private ComPtr<ID3D12Resource> _intermediateEbo;
 
-    public unsafe ColorCube(DirectXContext ctx, ComPtr<ID3D12GraphicsCommandList> cmdList)
+    public unsafe ColorCube(DirectXContext ctx, ID3D12GraphicsCommandList* cmdList)
     {
         ctx.UpdateBufferResource(cmdList, out _intermediateVbo, out _vbo, Vertices);
         VboView.BufferLocation = _vbo.Get()->GetGPUVirtualAddress();
@@ -58,6 +58,11 @@ public sealed class ColorCube : IDisposable
         // need to ensure render queue has been flushed before cube is destroyed.
         _vbo.Dispose();
         _ebo.Dispose();
+        DisposeIntermediate();
+    }
+
+    public void DisposeIntermediate()
+    {
         _intermediateVbo.Dispose();
         _intermediateEbo.Dispose();
     }

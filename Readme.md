@@ -4,12 +4,12 @@ I've since cleaned them up a bit and intend to add a few more projects where I p
 
 <table>
   <tr>
-    <td><img src="1_OpenTK/image.png" width="300"></td>
-    <td><img src="2_Advanced_Lighting/image.png" width="300"></td>
+    <td><img src="1_OpenTK/image.png" width="400"></td>
+    <td><img src="2_Advanced_Lighting/image.png" width="400"></td>
   </tr>
   <tr>
-    <td><img src="6_RayTracing/1_CPU_Bounce/image.png" width="300"></td>
-    <td><img src="6_RayTracing/5_GPU_Improved/image.png" width="300"></td>
+    <td><img src="6_RayTracing/1_CPU_Bounce/image.png" width="400"></td>
+    <td><img src="6_RayTracing/5_GPU_Improved/image.png" width="400"></td>
   </tr>
 </table>
 
@@ -29,6 +29,7 @@ I've since cleaned them up a bit and intend to add a few more projects where I p
    5. GPU_Improved: Better handling of diffusive & specular rays.
    6. GPU_Objects: Spheres become CPU-controlled objects, adds Dear ImGui for object manipulation. 
    7. GPU_Compute: Moves computation from the vertex shader to a compute shader.
+6. DirectX: A folder containing several projects where I learn to use DirectX (via TerraFX bindings). The goal is just to reproduce the OpenGL "Advanced_Lighting" demo.
 
 ## Attributions
 
@@ -37,11 +38,12 @@ images/assets come from there (CC BY 4.0).
 
 ## TODO
 
+- Finish DirectX Demos:
+  - Phong Shading
+  - Normal & Specular maps
 - Create variants of the lighting demos that use:
-  - DirectX
   - Vulkan
   - WebGPU
-  <!-- - SPIR-V-->
 - Raytracing:
   - Implement BVH for many spheres
   - Add models / non-sphere shapes

@@ -12,24 +12,33 @@ namespace DirectXCube;
 public class GameXCube : GameX
 {
     // Depth buffer.
-    private ComPtr<ID3D12Resource> _depthBuffer;
+    protected ComPtr<ID3D12Resource> DepthBuffer;
 
     private ComPtr<ID3D12RootSignature> _rootSignature;
     private ComPtr<ID3D12PipelineState> _pipelineState;
     private ColorCube _cube;
-    private readonly Shader _vtxShader;
-    private readonly Shader _pxlShader;
-    private Matrix4x4 _projMatrix;
-    private Matrix4x4 _viewMatrix;
-    private Matrix4x4 _modelMatrix;
+    private Shader _vtxShader;
+    private Shader _pxlShader;
+    protected Matrix4x4 ProjMatrix;
+    protected Matrix4x4 ViewMatrix;
+    protected Matrix4x4 ModelMatrix;
 
     public new static void Main()
     {
-        var game = new GameXCube(800, 600, "DirectX Lighting");
+        var game = new GameXCube(800, 600, "DirectX Cube");
+        game.Load();
         game.Run();
     }
 
     public unsafe GameXCube(int width, int height, string title) : base(width, height, title)
+    {
+        ResizeDepthBuffer((int) Width, (int) Height);
+        Camera.Position =  new Vector3(0, 0, -10);
+        Camera.LeftHanded = true;
+        Camera.Yaw = -90;
+    }
+
+    protected virtual unsafe void Load()
     {
         var cmd = Context.CommandQueue.GetCommandList();
         _cube = new ColorCube(Context, cmd);
@@ -42,26 +51,22 @@ public class GameXCube : GameX
         // TODO Learn how to specifying root signatures in HLSL.
         _rootSignature = CreateRootSignature(Context.Device.Get());
         _pipelineState = CreatePipelineStream(Context.Device.Get());
-        ResizeDepthBuffer(width, height);
         Context.CommandQueue.WaitForFenceValue(fence);
-
-        Camera.Position =  new Vector3(0, 0, -10);
-        Camera.LeftHanded = true;
-        Camera.Yaw = -90;
-        // ReSharper disable once VirtualMemberCallInConstructor
-        UpdatePerspective();
+        _cube.DisposeIntermediate();
     }
 
     protected override void Update(float elapsed)
     {
         base.Update(elapsed);
 
+        ProjMatrix = Camera.GetProjectionMatrix();
+
         // Update the model matrix.
         var seconds = (float) (DateTime.Now - Start).TotalSeconds;
         var angle = seconds * 90.0f;
         var rotationAxis = new Vector3(0, 1, 1);
-        _modelMatrix = Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(rotationAxis), DegreesToRadians(angle));
-        _viewMatrix = Camera.GetViewMatrix();
+        ModelMatrix = Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(rotationAxis), DegreesToRadians(angle));
+        ViewMatrix = Camera.GetViewMatrix();
     }
 
     protected override unsafe void RenderX(ID3D12GraphicsCommandList* commandList)
@@ -93,7 +98,7 @@ public class GameXCube : GameX
         commandList->OMSetRenderTargets(1, &rtv, false, &dsv);
 
         // Update the MVP matrix
-        var mvpMatrix = _modelMatrix * _viewMatrix * _projMatrix;
+        var mvpMatrix = ModelMatrix * ViewMatrix * ProjMatrix;
         commandList->SetGraphicsRoot32BitConstants(0, (uint) (sizeof(Matrix4x4) / sizeof(float)), &mvpMatrix, 0);
 
         // Draw the cube
@@ -108,8 +113,8 @@ public class GameXCube : GameX
 
     private unsafe void ResizeDepthBuffer(int width, int height)
     {
-        _depthBuffer.Dispose();
-        _depthBuffer = CreateDepthBuff(width, height);
+        DepthBuffer.Dispose();
+        DepthBuffer = CreateDepthBuff(width, height);
 
         // Update the depth-stencil view.
         D3D12_DEPTH_STENCIL_VIEW_DESC dsv = default;
@@ -117,7 +122,7 @@ public class GameXCube : GameX
         dsv.ViewDimension = D3D12_DSV_DIMENSION.D3D12_DSV_DIMENSION_TEXTURE2D;
         dsv.Texture2D.MipSlice = 0;
         dsv.Flags = D3D12_DSV_FLAGS.D3D12_DSV_FLAG_NONE;
-        Context.Device.Get()->CreateDepthStencilView(_depthBuffer.Get(), &dsv, Context.GetDsv());
+        Context.Device.Get()->CreateDepthStencilView(DepthBuffer.Get(), &dsv, Context.GetDsv());
     }
 
     private unsafe ComPtr<ID3D12Resource> CreateDepthBuff(int width, int height)
@@ -237,7 +242,7 @@ public class GameXCube : GameX
     // A pipeline state stream is just a contiguous bytestream of [SubobjectType, SubobjectData] pairs
     // Creating a custom struct is just an easy way of defining this bytestream
     [StructLayout(LayoutKind.Sequential)]
-    public struct PipelineStateStream
+    protected struct PipelineStateStream
     {
         public CD3DX12_PIPELINE_STATE_STREAM_ROOT_SIGNATURE pRootSignature;
         public CD3DX12_PIPELINE_STATE_STREAM_INPUT_LAYOUT InputLayout;
@@ -248,20 +253,14 @@ public class GameXCube : GameX
         public CD3DX12_PIPELINE_STATE_STREAM_RENDER_TARGET_FORMATS RTVFormats;
     }
 
-    protected override void UpdatePerspective()
-    {
-        base.UpdatePerspective();
-        _projMatrix = Camera.GetProjectionMatrix();
-    }
-
     protected override void Dispose(bool disposing)
     {
         Context.CommandQueue.Flush();
-        _cube.Dispose();
-        _pxlShader.Dispose();
-        _vtxShader.Dispose();
+        _cube?.Dispose();
+        _pxlShader?.Dispose();
+        _vtxShader?.Dispose();
         _rootSignature.Dispose();
-        _depthBuffer.Dispose();
+        DepthBuffer.Dispose();
         _pipelineState.Dispose();
 
         base.Dispose(disposing);
